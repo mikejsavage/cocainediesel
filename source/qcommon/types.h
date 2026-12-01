@@ -101,7 +101,7 @@ constexpr size_t ARRAY_COUNT( const T ( &arr )[ N ] ) {
 }
 
 template< typename T, typename M, size_t N >
-constexpr size_t ARRAY_COUNT( M ( T::* )[ N ] ) {
+constexpr size_t ARRAY_COUNT( const M ( T::* )[ N ] ) {
 	return N;
 }
 

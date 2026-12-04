@@ -10,6 +10,7 @@ msvc_global_cxxflags( "/wd4611" ) -- setjmp warning
 msvc_global_cxxflags( "/wd5030" ) -- unrecognized [[gnu::...]] attribute
 msvc_global_cxxflags( "/we4130" ) -- warning C4130: '!=': logical operation on address of string constant
 msvc_global_cxxflags( "/we4477" ) -- warning C4477: 'snprintf' : format string '%s' requires an argument of type 'char *', but variadic argument 2 has type 'Span<const char>'
+msvc_global_cxxflags( "/we4715" ) -- warning C4715: 'f': not all control paths return a value
 msvc_global_cxxflags( "/we4834" ) -- warning C4834: discarding return value of function with [[nodiscard]] attribute
 msvc_global_cxxflags( "/GR- /EHs-c-" )
 

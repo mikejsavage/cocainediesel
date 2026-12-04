@@ -78,7 +78,7 @@ void SNAP_ParseBaseline( msg_t * msg, SyncEntityState * baselines ) {
 * An svc_packetentities has just been parsed, deal with the
 * rest of the data stream.
 */
-static void SNAP_ParsePacketEntities( msg_t *msg, snapshot_t *oldframe, snapshot_t *newframe, SyncEntityState *baselines, int shownet ) {
+static bool SNAP_ParsePacketEntities( msg_t * msg, const snapshot_t * oldframe, snapshot_t * newframe, const SyncEntityState * baselines, int shownet ) {
 	const SyncEntityState * oldstate = NULL;
 	int oldnum;
 
@@ -102,10 +102,14 @@ static void SNAP_ParsePacketEntities( msg_t *msg, snapshot_t *oldframe, snapshot
 			break;
 		}
 		if( newnum > MAX_EDICTS ) {
-			Com_Error( "CL_ParsePacketEntities: bad number:%i", newnum );
+			Com_Printf( "CL_ParsePacketEntities: entnum out of range: %d\n", newnum );
+			Assert( false );
+			return false;
 		}
 		if( msg->readcount > msg->cursize ) {
-			Com_Error( "CL_ParsePacketEntities: end of message" );
+			Com_Printf( "CL_ParsePacketEntities: end of message\n" );
+			Assert( false );
+			return false;
 		}
 
 		while( oldnum < newnum ) {
@@ -199,6 +203,8 @@ static void SNAP_ParsePacketEntities( msg_t *msg, snapshot_t *oldframe, snapshot
 			oldnum = oldstate->number;
 		}
 	}
+
+	return true;
 }
 
 static snapshot_t *SNAP_ParseFrameHeader( msg_t *msg, snapshot_t *newframe, snapshot_t *backup ) {
@@ -270,7 +276,9 @@ snapshot_t *SNAP_ParseFrame( msg_t *msg, const snapshot_t *lastFrame, snapshot_t
 	// read game commands
 	int cmd = MSG_ReadUint8( msg );
 	if( cmd != svc_gamecommands ) {
-		Com_Error( "SNAP_ParseFrame: not gamecommands" );
+		Com_Printf( "SNAP_ParseFrame: not gamecommands\n" );
+		newframe->valid = false;
+		Assert( false );
 	}
 
 	size_t numtargets = 0;
@@ -283,10 +291,14 @@ snapshot_t *SNAP_ParseFrame( msg_t *msg, const snapshot_t *lastFrame, snapshot_t
 			( !lastFrame || !lastFrame->valid || newframe->serverFrame > lastFrame->serverFrame + framediff ) ) {
 			newframe->numgamecommands++;
 			if( newframe->numgamecommands > ARRAY_COUNT( newframe->gamecommands ) ) {
-				Com_Error( "SNAP_ParseFrame: too many gamecommands" );
+				Com_Printf( "SNAP_ParseFrame: too many gamecommands\n" );
+				newframe->valid = false;
+				Assert( false );
 			}
 			if( newframe->gamecommandsDataHead + strlen( text ) >= sizeof( newframe->gamecommandsData ) ) {
-				Com_Error( "SNAP_ParseFrame: too much gamecommands" );
+				Com_Printf( "SNAP_ParseFrame: too much gamecommands\n" );
+				newframe->valid = false;
+				Assert( false );
 			}
 
 			gcommand_t * gcmd = &newframe->gamecommands[newframe->numgamecommands - 1];
@@ -301,7 +313,9 @@ snapshot_t *SNAP_ParseFrame( msg_t *msg, const snapshot_t *lastFrame, snapshot_t
 				numtargets = MSG_ReadUint8( msg );
 				if( numtargets ) {
 					if( numtargets > sizeof( gcmd->targets ) ) {
-						Com_Error( "SNAP_ParseFrame: too many gamecommand targets" );
+						Com_Printf( "SNAP_ParseFrame: too many gamecommand targets\n" );
+						newframe->valid = false;
+						Assert( false );
 					}
 					gcmd->all = false;
 					MSG_ReadData( msg, gcmd->targets, numtargets );
@@ -317,7 +331,9 @@ snapshot_t *SNAP_ParseFrame( msg_t *msg, const snapshot_t *lastFrame, snapshot_t
 	cmd = MSG_ReadUint8( msg );
 	_SHOWNET( msg, svc_strings[cmd], showNet );
 	if( cmd != svc_match ) {
-		Com_Error( "SNAP_ParseFrame: not match info" );
+		Com_Printf( "SNAP_ParseFrame: not match info\n" );
+		newframe->valid = false;
+		Assert( false );
 	}
 	SNAP_ParseDeltaGameState( msg, deltaframe, newframe );
 
@@ -326,7 +342,9 @@ snapshot_t *SNAP_ParseFrame( msg_t *msg, const snapshot_t *lastFrame, snapshot_t
 	while( ( cmd = MSG_ReadUint8( msg ) ) ) {
 		_SHOWNET( msg, svc_strings[cmd], showNet );
 		if( cmd != svc_playerinfo ) {
-			Com_Error( "SNAP_ParseFrame: not playerinfo" );
+			Com_Printf( "SNAP_ParseFrame: not playerinfo\n" );
+			newframe->valid = false;
+			Assert( false );
 		}
 		if( deltaframe && deltaframe->numplayers >= numplayers ) {
 			SNAP_ParsePlayerstate( msg, &deltaframe->playerStates[numplayers], &newframe->playerStates[numplayers] );
@@ -342,9 +360,15 @@ snapshot_t *SNAP_ParseFrame( msg_t *msg, const snapshot_t *lastFrame, snapshot_t
 	cmd = MSG_ReadUint8( msg );
 	_SHOWNET( msg, svc_strings[cmd], showNet );
 	if( cmd != svc_packetentities ) {
-		Com_Error( "SNAP_ParseFrame: not packetentities" );
+		Com_Printf( "SNAP_ParseFrame: not packetentities\n" );
+		newframe->valid = false;
+		Assert( false );
 	}
-	SNAP_ParsePacketEntities( msg, deltaframe, newframe, baselines, showNet );
+
+	if( !SNAP_ParsePacketEntities( msg, deltaframe, newframe, baselines, showNet ) ) {
+		newframe->valid = false;
+		Assert( false );
+	}
 
 	return newframe;
 }

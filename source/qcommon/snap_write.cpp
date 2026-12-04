@@ -233,9 +233,6 @@ void SNAP_WriteFrameSnapToClient( const ginfo_t * gi, client_t * client, msg_t *
 	if( oldframe != NULL ) {
 		flags |= FRAMESNAP_FLAG_DELTA;
 	}
-	if( frame->allentities ) {
-		flags |= FRAMESNAP_FLAG_ALLENTITIES;
-	}
 	if( frame->multipov ) {
 		flags |= FRAMESNAP_FLAG_MULTIPOV;
 	}
@@ -348,8 +345,8 @@ static bool SNAP_SnapCullEntity( const edict_t * ent, const edict_t * clent, con
 		return true;
 	}
 
-	// send all entities
-	if( frame->allentities ) {
+	// write all entities to demos
+	if( frame->multipov ) {
 		return false;
 	}
 
@@ -461,14 +458,7 @@ void SNAP_BuildClientFrameSnap( const ginfo_t * gi, int64_t frameNum, int64_t ti
 	client_snapshot_t * frame = &client->snapShots[ frameNum % ARRAY_COUNT( client->snapShots ) ];
 	frame->sentTimeStamp = timeStamp;
 	frame->UcmdExecuted = client->UcmdExecuted;
-
-	if( client->mv ) {
-		frame->multipov = true;
-		frame->allentities = true;
-	} else {
-		frame->multipov = false;
-		frame->allentities = false;
-	}
+	frame->multipov = client->mv;
 
 	// grab the current SyncPlayerState
 	if( frame->multipov ) {

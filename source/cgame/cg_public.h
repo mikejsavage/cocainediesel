@@ -35,7 +35,6 @@ struct snapshot_t {
 	int64_t serverTime;    // time in the server when frame was created
 	int64_t ucmdExecuted;
 	bool delta;
-	bool allentities;
 	bool multipov;
 	int64_t deltaFrameNum;
 	int numplayers;

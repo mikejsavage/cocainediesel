@@ -56,7 +56,6 @@ struct server_t {
 #define NUM_FOR_EDICT( e ) ( ( e ) - sv.gi.edicts )
 
 struct client_snapshot_t {
-	bool allentities;
 	bool multipov;
 	int numplayers;
 	SyncPlayerState ps[ MAX_CLIENTS ];

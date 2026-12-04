@@ -2333,9 +2333,7 @@ void UI_Refresh() {
 		ImGui::End();
 	}
 
-	if( Con_IsVisible() ) {
-		Con_Draw();
-	}
+	Con_Draw();
 }
 
 void UI_ShowConnectingScreen() {

@@ -72,10 +72,6 @@ void Con_ToggleConsole() {
 	console.visible = !console.visible;
 }
 
-bool Con_IsVisible() {
-	return console.visible;
-}
-
 void Con_Close() {
 	if( console.visible ) {
 		console.visible = false;
@@ -279,6 +275,9 @@ const char * NextChunkEnd( const char * str ) {
 }
 
 void Con_Draw() {
+	if( !console.visible )
+		return;
+
 	TracyZoneScoped;
 
 	u32 bg = IM_COL32( 27, 27, 27, 224 );

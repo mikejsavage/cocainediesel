@@ -224,21 +224,6 @@ void CL_ClearState() {
 }
 
 /*
-* CL_Disconnect_SendCommand
-*
-* Sends a disconnect message to the server
-*/
-static void CL_Disconnect_SendCommand() {
-	// wsw : jal : send the packet 3 times to make sure isn't lost
-	CL_AddReliableCommand( ClientCommand_Disconnect );
-	CL_SendMessagesToServer( true );
-	CL_AddReliableCommand( ClientCommand_Disconnect );
-	CL_SendMessagesToServer( true );
-	CL_AddReliableCommand( ClientCommand_Disconnect );
-	CL_SendMessagesToServer( true );
-}
-
-/*
 * CL_Disconnect
 *
 * Goes from a connected state to full screen console state
@@ -265,8 +250,13 @@ void CL_Disconnect( const char * message ) {
 
 	if( CL_DemoPlaying() ) {
 		CL_DemoCompleted();
-	} else {
-		CL_Disconnect_SendCommand(); // send a disconnect message to the server
+	}
+	else {
+		// wsw : jal : send the packet 3 times to make sure isn't lost
+		for( int i = 0; i < 3; i++ ) {
+			CL_AddReliableCommand( ClientCommand_Disconnect );
+			CL_SendMessagesToServer( true );
+		}
 	}
 
 	Free( sys_allocator, cls.server_name.ptr );

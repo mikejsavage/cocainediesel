@@ -245,7 +245,7 @@ static void CL_Disconnect_SendCommand() {
 * Sends a disconnect message to the server
 * This is also called on Com_Error, so it shouldn't cause any errors
 */
-void CL_Disconnect( const char *message ) {
+void CL_Disconnect( const char * message ) {
 	CancelDownload();
 
 	if( cls.state == CA_UNINITIALIZED ) {
@@ -283,8 +283,7 @@ void CL_Disconnect( const char *message ) {
 	CL_SetClientState( CA_DISCONNECTED );
 
 	if( message != NULL ) {
-		TempAllocator temp = cls.frame_arena.temp();
-		Cmd_Execute( &temp, "menu_open connfailed rejectmessage \"{}\"", message );
+		Com_Printf( "Disconnected: %s\n", message );
 	}
 }
 
@@ -489,12 +488,12 @@ static bool CL_ProcessPacket( netchan_t * netchan, msg_t * msg ) {
 	return true;
 }
 
-void CL_ReadPackets() {
+static bool CL_ReadPackets() {
 	uint8_t data[ MAX_MSGLEN ];
 	NetAddress source;
 	size_t bytes_received = UDPReceive( cls.socket, &source, data, sizeof( data ) );
 	if( bytes_received == 0 ) {
-		return;
+		return true;
 	}
 
 	msg_t msg = NewMSGReader( data, bytes_received, sizeof( data ) );
@@ -502,31 +501,34 @@ void CL_ReadPackets() {
 	// remote command packet
 	if( MSG_ReadInt32( &msg ) == -1 ) {
 		CL_ConnectionlessPacket( source, &msg );
-		return;
+		return true;
 	}
 
 	if( CL_DemoPlaying() ) {
 		// only allow connectionless packets during demo playback
-		return;
+		return true;
 	}
 
 	if( cls.state == CA_DISCONNECTED || cls.state == CA_CONNECTING ) {
-		return;
+		return true;
 	}
 
 	if( msg.cursize < 8 ) {
-		return;
+		return true;
 	}
 
 	if( source != cls.netchan.remoteAddress ) {
-		return;
+		return true;
 	}
 
 	if( !CL_ProcessPacket( &cls.netchan, &msg ) ) {
-		return; // wasn't accepted for some reason, like only one fragment of bigger message
+		return true; // wasn't accepted for some reason, like only one fragment of bigger message
 	}
 
-	CL_ParseServerMessage( &msg );
+	if( !CL_ParseServerMessage( &msg ) ) {
+		return false;
+	}
+
 	cls.lastPacketReceivedTime = cls.realtime;
 
 	// not expected, but could happen if cls.realtime is cleared and lastPacketReceivedTime is not
@@ -539,13 +541,14 @@ void CL_ReadPackets() {
 		if( cls.lastPacketReceivedTime + cl_timeout->number * 1000 < cls.realtime ) {
 			if( ++cl.timeoutcount > 5 ) { // timeoutcount saves debugger
 				Com_Printf( "\nServer connection timed out.\n" );
-				CL_Disconnect( "Connection timed out" );
-				return;
+				return false;
 			}
 		}
 	} else {
 		cl.timeoutcount = 0;
 	}
+
+	return true;
 }
 
 //=============================================================================
@@ -961,7 +964,7 @@ void CL_SendMessagesToServer( bool sendNow ) {
 	}
 }
 
-static void CL_NetFrame( int realMsec, int gameMsec ) {
+static bool CL_NetFrame( int realMsec, int gameMsec ) {
 	TracyZoneScoped;
 
 	// read packets from server
@@ -969,15 +972,16 @@ static void CL_NetFrame( int realMsec, int gameMsec ) {
 		cls.lastPacketReceivedTime = cls.realtime;
 	}
 
-	if( CL_DemoPlaying() ) {
-		CL_ReadDemoPackets(); // fetch results from demo file
+	bool ok = CL_DemoPlaying() ? CL_ReadDemoPackets() : CL_ReadPackets();
+	if( !ok ) {
+		return false;
 	}
-	CL_ReadPackets(); // fetch results from server
 
 	// send packets to server
 	if( cls.netchan.unsentFragments ) {
 		Netchan_TransmitNextFragment( cls.socket, &cls.netchan );
-	} else {
+	}
+	else {
 		CL_SendMessagesToServer( false );
 	}
 
@@ -985,6 +989,8 @@ static void CL_NetFrame( int realMsec, int gameMsec ) {
 	CL_CheckForResend();
 
 	ServerBrowserFrame();
+
+	return true;
 }
 
 void CL_Frame( int realMsec, int gameMsec ) {
@@ -1023,7 +1029,9 @@ void CL_Frame( int realMsec, int gameMsec ) {
 	CL_UpdateSnapshot();
 	CL_AdjustServerTime( gameMsec );
 	CL_UserInputFrame( realMsec );
-	CL_NetFrame( realMsec, gameMsec );
+	if( !CL_NetFrame( realMsec, gameMsec ) ) {
+		CL_Disconnect( "Received a malformed message from the server" );
+	}
 	PumpDownloads();
 
 	constexpr int absMinFps = 24;

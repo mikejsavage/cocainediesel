@@ -158,15 +158,15 @@ void CL_DemoCompleted() {
 	Com_Printf( "Demo completed\n" );
 }
 
-void CL_ReadDemoPackets() {
+bool CL_ReadDemoPackets() {
 	while( ( cl.receivedSnapNum <= 0 || !cl.snapShots[ cl.receivedSnapNum % ARRAY_COUNT( cl.snapShots ) ].valid || cl.snapShots[ cl.receivedSnapNum % ARRAY_COUNT( cl.snapShots ) ].serverTime < cl.serverTime ) ) {
 		msg_t msg = MSG_ReadMsg( &playing_demo_contents );
-		if( msg.data == NULL ) {
-			CL_Disconnect( NULL );
-			return;
+		if( msg.data == NULL || !CL_ParseServerMessage( &msg ) ) {
+			return false;
 		}
-		CL_ParseServerMessage( &msg );
 	}
+
+	return true;
 }
 
 void CL_LatchedDemoJump() {

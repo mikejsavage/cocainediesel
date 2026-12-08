@@ -213,7 +213,6 @@ void CL_AdjustServerTime( unsigned int gamemsec );
 
 void CL_SetClientState( connstate_t state );
 void CL_ClearState();
-void CL_ReadPackets();
 
 void CL_Connect( const NetAddress & address );
 void CL_Reconnect_f();
@@ -258,7 +257,7 @@ void CL_DemoBaseline( const snapshot_t * snap );
 void CL_DemoCompleted();
 void CL_PlayDemo_f( const Tokenized & args );
 void CL_YoloDemo_f( const Tokenized & args );
-void CL_ReadDemoPackets();
+bool CL_ReadDemoPackets();
 void CL_LatchedDemoJump();
 void CL_Record_f( const Tokenized & args );
 bool CL_DemoPaused();
@@ -271,7 +270,7 @@ void CL_DemoJump_f( const Tokenized & args );
 //
 // cl_parse.c
 //
-void CL_ParseServerMessage( msg_t *msg );
+[[nodiscard]] bool CL_ParseServerMessage( msg_t *msg );
 #define SHOWNET( msg,s ) _SHOWNET( msg,s,cl_shownet->integer );
 
 using DownloadCompleteCallback = void ( * )( Span< const char > filename, Span< const u8 > data );

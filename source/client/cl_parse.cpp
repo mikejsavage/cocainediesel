@@ -75,7 +75,7 @@ SERVER CONNECTING MESSAGES
 =====================================================================
 */
 
-static void CL_ParseServerData( msg_t *msg ) {
+static bool CL_ParseServerData( msg_t *msg ) {
 	// wipe the client_state_t struct
 	CL_ClearState();
 	CL_SetClientState( CA_CONNECTED );
@@ -87,7 +87,7 @@ static void CL_ParseServerData( msg_t *msg ) {
 		if( CL_DemoPlaying() ) {
 			Com_Printf( S_COLOR_YELLOW "This demo was recorded with an old version of the game and may be broken!\n" );
 			if( !CL_YoloDemo() ) {
-				Com_Error( "Use yolodemo to force load it" );
+				return false;
 			}
 		}
 		else {
@@ -119,6 +119,8 @@ static void CL_ParseServerData( msg_t *msg ) {
 	msg_t * args = CL_AddReliableCommand( ClientCommand_Baselines );
 	MSG_WriteInt32( args, ticket );
 	MSG_WriteUint32( args, 0 );
+
+	return true;
 }
 
 static void CL_ParseBaseline( msg_t *msg ) {
@@ -177,7 +179,7 @@ static void CL_RequestMoreBaselines( const Tokenized & args ) {
 }
 
 static const struct {
-	const char * name;
+	Span< const char > name;
 	void ( *func )( const Tokenized & args );
 	size_t num_args;
 } svcmds[] = {
@@ -189,7 +191,7 @@ static const struct {
 	{ "disconnect", CL_ServerDisconnect_f, 1 },
 };
 
-static void CL_ParseServerCommand( msg_t * msg ) {
+static bool CL_ParseServerCommand( msg_t * msg ) {
 	TempAllocator temp = cls.frame_arena.temp();
 
 	const char * text = MSG_ReadString( msg );
@@ -202,12 +204,14 @@ static void CL_ParseServerCommand( msg_t * msg ) {
 	for( auto cmd : svcmds ) {
 		if( StrEqual( cmd.name, args.tokens[ 0 ] ) && args.tokens.n == cmd.num_args + 1 ) {
 			cmd.func( args );
-			return;
+			return true;
 		}
 	}
 
-	Assert( is_public_build );
 	Com_GGPrint( "Unknown server command: {}", args.tokens[ 0 ] );
+	Assert( false );
+
+	return false;
 }
 
 /*
@@ -218,7 +222,7 @@ ACTION MESSAGES
 =====================================================================
 */
 
-void CL_ParseServerMessage( msg_t *msg ) {
+bool CL_ParseServerMessage( msg_t *msg ) {
 	if( cl_shownet->integer == 1 ) {
 		Com_GGPrint( "{} ", msg->cursize );
 	} else if( cl_shownet->integer >= 2 ) {
@@ -245,34 +249,38 @@ void CL_ParseServerMessage( msg_t *msg ) {
 		// other commands
 		switch( cmd ) {
 			default:
-				Com_Error( "CL_ParseServerMessage: Illegible server message" );
-				break;
+				Com_Printf( "CL_ParseServerMessage: Illegible server message\n" );
+				Assert( false );
+				return false;
 
 			case svc_servercmd: {
 				int cmdNum = MSG_ReadInt32( msg );
 				if( cmdNum < 0 ) {
-					Com_Error( "CL_ParseServerMessage: Invalid cmdNum value received: %i\n", cmdNum );
-					return;
+					Com_Printf( "CL_ParseServerMessage: Invalid cmdNum value received: %d\n", cmdNum );
+					Assert( false );
+					return false;
 				}
 				if( cmdNum <= cls.lastExecutedServerCommand ) {
 					MSG_ReadString( msg ); // read but ignore
 					break;
 				}
 				cls.lastExecutedServerCommand = cmdNum;
-				CL_ParseServerCommand( msg );
+				if( !CL_ParseServerCommand( msg ) ) {
+					return false;
+				}
 			} break;
 
 			case svc_unreliable:
-				CL_ParseServerCommand( msg );
+				if( !CL_ParseServerCommand( msg ) ) {
+					return false;
+				}
 				break;
 
 			case svc_serverdata:
 				if( cls.state == CA_HANDSHAKE ) {
-					CL_ParseServerData( msg );
-				} else {
-					return; // ignore rest of the packet (serverdata is always sent alone)
+					return CL_ParseServerData( msg );
 				}
-				break;
+				return true; // ignore rest of the packet (serverdata is always sent alone)
 
 			case svc_spawnbaseline:
 				CL_ParseBaseline( msg );
@@ -293,15 +301,16 @@ void CL_ParseServerMessage( msg_t *msg ) {
 			case svc_playerinfo:
 			case svc_packetentities:
 			case svc_match:
-				Com_Error( "Out of place frame data" );
-				break;
+				Com_Printf( "Out of place frame data" );
+				Assert( false );
+				return false;
 		}
 	}
 
 	if( msg->readcount > msg->cursize ) {
-		Assert( is_public_build );
-		Com_Error( "CL_ParseServerMessage: Bad server message" );
-		return;
+		Assert( false );
+		Com_Printf( "CL_ParseServerMessage: Bad server message" );
+		return false;
 	}
 
 	if( cl_debug_serverCmd->integer & 4 ) {
@@ -312,4 +321,6 @@ void CL_ParseServerMessage( msg_t *msg ) {
 	CL_AddNetgraph();
 
 	CL_WriteDemoMessage( *msg, msg_header_offset );
+
+	return true;
 }

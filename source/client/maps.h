@@ -20,7 +20,6 @@ void HotloadMaps();
 bool AddMap( Span< const u8 > data, Span< const char > path );
 
 const Map * FindMap( StringHash name );
-const Map * FindMap( const char * name );
 
 const MapSubModelRenderData * FindMapSubModelRenderData( StringHash name );
 

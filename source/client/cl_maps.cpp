@@ -163,10 +163,6 @@ const Map * FindMap( StringHash name ) {
 	return maps.get( name.hash );
 }
 
-const Map * FindMap( const char * name ) {
-	return FindMap( StringHash( name ) );
-}
-
 const MapSubModelRenderData * FindMapSubModelRenderData( StringHash name ) {
 	return map_models.get( name.hash );
 }

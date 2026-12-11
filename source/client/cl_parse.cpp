@@ -91,7 +91,8 @@ static bool CL_ParseServerData( msg_t *msg ) {
 			}
 		}
 		else {
-			Com_GGError( "Server returned version {}, not {}", i, APP_PROTOCOL_VERSION );
+			Com_GGPrint( S_COLOR_YELLOW "Server is running a different version of the game (us: {}, them: {})", APP_PROTOCOL_VERSION, i );
+			return false;
 		}
 	}
 

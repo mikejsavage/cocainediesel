@@ -151,10 +151,3 @@ void Com_GGPrintNL( const char * fmt, const Rest & ... rest ) {
 }
 
 #define Com_GGPrint( fmt, ... ) Com_GGPrintNL( fmt "\n", ##__VA_ARGS__ )
-
-template< typename... Rest >
-void Com_GGError( const char * fmt, const Rest & ... rest ) {
-	char buf[ 4096 ];
-	ggformat( buf, sizeof( buf ), fmt, rest... );
-	Com_Error( "%s", buf );
-}

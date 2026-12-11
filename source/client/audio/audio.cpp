@@ -474,7 +474,7 @@ static bool ParseSoundEffect( SoundEffect * sfx, Span< const char > * data, Span
 					Com_Printf( S_COLOR_YELLOW "Argument to delay should be a number\n" );
 					return false;
 				}
-				config.delay = Seconds( double( delay.value ) );
+				config.delay = Seconds( delay.value );
 			}
 			else if( key == "volume" ) {
 				if( !SpanToFloat( value, &config.volume ) ) {

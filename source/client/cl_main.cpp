@@ -1091,8 +1091,6 @@ void CL_Frame( int realMsec, int gameMsec ) {
 	allGameMsec = 0;
 
 	cl.prevviewangles = cl.viewangles;
-
-	cls.framecount++;
 }
 
 void CL_Init() {

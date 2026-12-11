@@ -108,7 +108,6 @@ struct client_static_t {
 	// limit float precision loss for timestamps in shaders
 	Time shadertoy_time;
 
-	int64_t framecount;
 	int64_t realtime;               // always increasing, no clamping, etc
 	int64_t gametime;               // always increasing, no clamping, etc
 	int frametime;                  // milliseconds since last frame

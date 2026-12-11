@@ -75,26 +75,35 @@ static bool PlaneFrom3Points( Plane * plane, Vec3 a, Vec3 b, Vec3 c ) {
 	return true;
 }
 
-static bool Intersect3PlanesPoint( Vec3 * p, Plane plane1, Plane plane2, Plane plane3 ) {
+static Optional< Vec3 > Intersect3Planes( Plane plane1, Plane plane2, Plane plane3 ) {
 	constexpr float epsilon = 0.001f;
 
 	Vec3 n2xn3 = Cross( plane2.normal, plane3.normal );
 	float n1_n2xn3 = Dot( plane1.normal, n2xn3 );
 
 	if( Abs( n1_n2xn3 ) < epsilon )
-		return false;
+		return NONE;
 
 	Vec3 n3xn1 = Cross( plane3.normal, plane1.normal );
 	Vec3 n1xn2 = Cross( plane1.normal, plane2.normal );
 
-	*p = ( plane1.distance * n2xn3 + plane2.distance * n3xn1 + plane3.distance * n1xn2 ) / n1_n2xn3;
-	return true;
+	return ( plane1.distance * n2xn3 + plane2.distance * n3xn1 + plane3.distance * n1xn2 ) / n1_n2xn3;
+}
+
+static float ULP( float x ) {
+	x = Abs( x );
+	return bit_cast< float >( bit_cast< uint32_t >( x ) + 1 ) - x;
 }
 
 static bool PointInsideBrush( Span< const Plane > planes, Vec3 p ) {
-	constexpr float epsilon = 0.001f;
+	// NOTE(mike 20261211): 64 is an overestimate of the number of float ops in Intersect3Planes
+	// this has been fuzzed
+	float intersection_tolerance = ( Abs( p.x ) + Abs( p.y ) + Abs( p.z ) ) * 64.0f * ULP( 1.0f );
+	float absmax_p = Max2( Abs( p.x ), Max2( Abs( p.y ), Abs( p.z ) ) );
 	for( Plane plane : planes ) {
-		if( Dot( p, plane.normal ) - plane.distance > epsilon ) {
+		float dot = Dot( p, plane.normal );
+		float dot_tolerance = ULP( dot ) + ULP( plane.distance ) + 1.5f * ULP( absmax_p );
+		if( dot - plane.distance > intersection_tolerance + dot_tolerance ) {
 			return false;
 		}
 	}
@@ -118,14 +127,14 @@ static std::vector< Vec3 > BrushFaceToHull( Span< const Plane > brush, size_t fa
 			if( j == face )
 				continue;
 
-			Vec3 p;
-			if( !Intersect3PlanesPoint( &p, brush[ face ], brush[ i ], brush[ j ] ) )
+			Optional< Vec3 > p = Intersect3Planes( brush[ face ], brush[ i ], brush[ j ] );
+			if( !p.exists )
 				continue;
 
-			if( !PointInsideBrush( brush, p ) )
+			if( !PointInsideBrush( brush, p.value ) )
 				continue;
 
-			points.push_back( p );
+			points.push_back( p.value );
 		}
 	}
 

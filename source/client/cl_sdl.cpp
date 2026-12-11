@@ -5,6 +5,7 @@
 #include "client/platform/api.h"
 #include "client/platform/renderdoc.h"
 #include "qcommon/array.h"
+#include "qcommon/time.h"
 #include "qcommon/version.h"
 
 #include "imgui/imgui.h"
@@ -371,7 +372,7 @@ void ShutdownAudioDevice() {
  * main
  */
 
-static s64 oldtime;
+static Time last_frame_time;
 
 SDL_AppResult SDL_AppInit( void ** appstate, int argc, char ** argv ) {
 	InitClientPlatform();
@@ -387,7 +388,7 @@ SDL_AppResult SDL_AppInit( void ** appstate, int argc, char ** argv ) {
 	Qcommon_Init( argc, argv );
 
 	relative_mouse_movement = Vec2( 0.0f );
-	oldtime = Sys_Milliseconds();
+	last_frame_time = Now();
 
 	return SDL_APP_CONTINUE;
 }
@@ -434,19 +435,22 @@ SDL_AppResult SDL_AppEvent( void * appstate, SDL_Event * event ) {
 }
 
 SDL_AppResult SDL_AppIterate( void * appstate ) {
-	s64 dt = 0;
+	Time dt_ms = { };
 	{
 		TracyZoneScopedNC( "Interframe", TracyColorWait );
-		while( dt == 0 ) {
-			dt = Sys_Milliseconds() - oldtime;
+		Time dt = { };
+		while( dt < Milliseconds( 1 ) ) {
+			dt = Now() - last_frame_time;
 		}
-		oldtime += dt;
+		dt_ms = dt - ( dt % Milliseconds( 1 ) );
+		last_frame_time += dt_ms;
 	}
 
 	InputFrame();
 
-	if( !Qcommon_Frame( dt ) )
+	if( !Qcommon_Frame( dt_ms.flicks / ( GGTIME_FLICKS_PER_SECOND / 1000 ) ) ) {
 		return SDL_APP_SUCCESS;
+	}
 
 	relative_mouse_movement = Vec2( 0.0f );
 	return SDL_APP_CONTINUE;

@@ -26,7 +26,6 @@ struct ModelRenderData {
 };
 
 Optional< ModelRenderData > FindModelRenderData( StringHash name );
-Optional< ModelRenderData > FindModelRenderData( const char * name );
 
 void InitModels();
 void ShutdownModels();

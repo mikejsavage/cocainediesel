@@ -844,10 +844,6 @@ Optional< ModelRenderData > FindModelRenderData( StringHash name ) {
 	return NONE;
 }
 
-Optional< ModelRenderData > FindModelRenderData( const char * name ) {
-	return FindModelRenderData( StringHash( name ) );
-}
-
 void DrawModel( DrawModelConfig config, ModelRenderData render_data, const Mat3x4 & transform, const Vec4 & color, MatrixPalettes palettes ) {
 	switch( render_data.type ) {
 		case ModelType_GLTF: DrawGLTFModel( config, render_data.gltf, transform, color, palettes ); break;

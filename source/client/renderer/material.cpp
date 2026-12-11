@@ -1210,7 +1210,9 @@ PoolHandle< Material > FindMaterial( StringHash name ) {
 	Optional< PoolHandle< Material > > material = materials.get( name.hash );
 	if( material.exists )
 		return material.value;
-	material = materials.add( name.hash, materials[ missing_material ] );
+	if( name != EMPTY_HASH ) {
+		material = materials.add( name.hash, materials[ missing_material ] );
+	}
 	return Default( material, missing_material );
 }
 

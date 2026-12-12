@@ -792,17 +792,14 @@ int CL_SmoothTimeDeltas() {
 		return cl.serverTimeDeltas[ cl.currentSnapNum % ARRAY_COUNT( cl.serverTimeDeltas ) ];
 	}
 
-	int i = cl.receivedSnapNum - Min2( MAX_TIMEDELTAS_BACKUP, 8 );
-	if( i < 0 ) {
-		i = 0;
-	}
+	int i = Max2( 0, cl.receivedSnapNum - Min2( MAX_TIMEDELTAS_BACKUP, 8 ) );
 
-	double delta = 0.0;
+	int delta = 0;
 	int count = 0;
 	for( ; i <= cl.receivedSnapNum; i++ ) {
 		const snapshot_t * snap = &cl.snapShots[ i % ARRAY_COUNT( cl.snapShots ) ];
 		if( snap->valid && snap->serverFrame == i ) {
-			delta += (double)cl.serverTimeDeltas[ i % ARRAY_COUNT( cl.serverTimeDeltas ) ];
+			delta += cl.serverTimeDeltas[ i % ARRAY_COUNT( cl.serverTimeDeltas ) ];
 			count++;
 		}
 	}
@@ -811,7 +808,7 @@ int CL_SmoothTimeDeltas() {
 		return 0;
 	}
 
-	return (int)( delta / (double)count );
+	return int( float( delta ) / float( count ) );
 }
 
 /*

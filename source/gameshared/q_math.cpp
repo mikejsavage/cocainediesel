@@ -280,11 +280,6 @@ float PositiveMod( float x, float y ) {
 	return res < 0 ? res + y : res;
 }
 
-double PositiveMod( double x, double y ) {
-	double res = fmod( x, y );
-	return res < 0 ? res + y : res;
-}
-
 Vec3 UniformSampleOnSphere( RNG * rng ) {
 	float z = RandomFloat11( rng );
 	float r = sqrtf( Max2( 0.0f, 1.0f - z * z ) );

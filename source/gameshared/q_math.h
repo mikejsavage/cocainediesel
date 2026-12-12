@@ -70,7 +70,7 @@ void Matrix3_FromAngles( EulerDegrees3 angles, mat3_t m );
 
 int PositiveMod( int x, int y );
 float PositiveMod( float x, float y );
-double PositiveMod( double x, double y );
+void PositiveMod( double x, double y ) = delete;
 
 template< typename T, u64 Bits = sizeof( T ) * 8 >
 constexpr float Dequantize01( T x ) {

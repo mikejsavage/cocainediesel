@@ -53,7 +53,6 @@ void Serialize( SerializationBuffer * buf, unsigned int & x ) { SerializeFundame
 void Serialize( SerializationBuffer * buf, unsigned long & x ) { SerializeFundamental( buf, x ); }
 void Serialize( SerializationBuffer * buf, unsigned long long & x ) { SerializeFundamental( buf, x ); }
 void Serialize( SerializationBuffer * buf, float & x ) { SerializeFundamental( buf, x ); }
-void Serialize( SerializationBuffer * buf, double & x ) { SerializeFundamental( buf, x ); }
 
 void Serialize( SerializationBuffer * buf, bool & b ) {
 	u8 x = b ? 1 : 0;

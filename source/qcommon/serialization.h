@@ -43,7 +43,6 @@ void Serialize( SerializationBuffer * buf, unsigned int & x );
 void Serialize( SerializationBuffer * buf, unsigned long & x );
 void Serialize( SerializationBuffer * buf, unsigned long long & x );
 void Serialize( SerializationBuffer * buf, float & x );
-void Serialize( SerializationBuffer * buf, double & x );
 void Serialize( SerializationBuffer * buf, bool & b );
 void Serialize( SerializationBuffer * buf, Vec2 & v );
 void Serialize( SerializationBuffer * buf, Vec3 & v );

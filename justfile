@@ -1,5 +1,5 @@
-exe := if os() == "windows" { "exe" } else if env( "WSL_DISTRO_NAME", "" ) != "" { "exe" } \
-	else if os() == "macos" { "macos" } else { "linux" }
+windows := if os() == "windows" { "true" } else if env( "WSL_DISTRO_NAME", "" ) != "" { "true" } else { "false" }
+exe := if windows == "true" { "exe" } else if os() == "macos" { "macos" } else { "linux" }
 
 debug: (_build "")
 asan: (_build "asan")
@@ -13,9 +13,10 @@ clean: (_clean "") (_clean "asan") (_clean "tsan") (_clean "bench") (_clean "rel
 	@rm -f -- *.exp *.ilk *.ilp *.lib *.pdb
 	@rm -f build.ninja
 
+dieselfont_ext := if windows == "true" { ".exe" } else { "" }
 dieselfont:
 	@ggbuild/lua.{{exe}} make.lua > build.ninja
-	@ggbuild/ninja.{{exe}} -k 0 dieselfont.exe
+	@ggbuild/ninja.{{exe}} -k 0 dieselfont{{dieselfont_ext}}
 
 _build config:
 	@ggbuild/lua.{{exe}} make.lua {{config}} > build.ninja

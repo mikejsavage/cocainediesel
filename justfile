@@ -13,6 +13,10 @@ clean: (_clean "") (_clean "asan") (_clean "tsan") (_clean "bench") (_clean "rel
 	@rm -f -- *.exp *.ilk *.ilp *.lib *.pdb
 	@rm -f build.ninja
 
+dieselfont:
+	@ggbuild/lua.{{exe}} make.lua > build.ninja
+	@ggbuild/ninja.{{exe}} -k 0 dieselfont.exe
+
 _build config:
 	@ggbuild/lua.{{exe}} make.lua {{config}} > build.ninja
 	@ggbuild/ninja.{{exe}} -k 0

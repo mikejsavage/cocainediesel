@@ -61,6 +61,8 @@ static msdfgen::Shape STBShapeToMSDFShape( const stbtt_fontinfo * font, u32 code
 		cursor = Point( v.x, v.y );
 	}
 
+	shape.normalize();
+
 	return shape;
 }
 
@@ -292,7 +294,8 @@ int main( int argc, char ** argv ) {
 	constexpr int atlas_width = 2048; // pixels
 	constexpr int atlas_height = 1024; // pixels
 	constexpr size_t atlas_glyph_embox_size = 64; // pixels
-	constexpr float range_in_ems = 8.0f;
+	constexpr float padding = 16.0f;
+	constexpr float stb_to_shape_units = 64.0f;
 
 	constexpr size_t arena_size = Megabytes( 100 );
 	ArenaAllocator arena( sys_allocator->allocate( arena_size, 16 ), arena_size );
@@ -303,7 +306,7 @@ int main( int argc, char ** argv ) {
 		Fatal( "Can't read %s", argv[ 1 ] );
 	}
 
-	stbtt_fontinfo font;
+	stbtt_fontinfo font = { };
 	font.userdata = &arena;
 	if( stbtt_InitFont( &font, ttf.ptr, stbtt_GetFontOffsetForIndex( ttf.ptr, 0 ) ) == 0 ) {
 		Fatal( "bad font" );
@@ -311,16 +314,8 @@ int main( int argc, char ** argv ) {
 
 	int ascent, descent;
 	stbtt_GetFontVMetrics( &font, &ascent, &descent, 0 );
-	// float scale = stbtt_ScaleForPixelHeight( &font, 1.0f );
 	float scale = stbtt_ScaleForMappingEmToPixels( &font, 1.0f );
-
-	float dSDF_dUV = 1.0f / ( scale * atlas_glyph_embox_size * 64.0f * range_in_ems * 2 );
-	float padding = range_in_ems * scale * atlas_glyph_embox_size * 64.0f; // TODO: give 64 a meaningful name
-	printf( "dSDF_dUV %f\n", dSDF_dUV );
-	printf( "scale %g\n", scale );
-	// TODO: decouple padding from range
-	printf( "padding %f\n", range_in_ems * scale * atlas_glyph_embox_size * 64 );
-	printf( "ascent %f\n", ascent * scale );
+	float dSDF_dUV = 1.0f / ( padding * 2.0f );
 
 	size_t max_codepoints = 0;
 	for( auto [ lo, hi ] : codepoint_ranges ) {
@@ -332,7 +327,6 @@ int main( int argc, char ** argv ) {
 
 	struct GlyphBox {
 		u32 codepoint;
-		size_t rect_idx;
 		int x0, y0, x1, y1;
 	};
 	GlyphBox * glyphs = AllocMany< GlyphBox >( &arena, max_codepoints );
@@ -396,17 +390,18 @@ int main( int argc, char ** argv ) {
 		msdfgen::Shape shape = STBShapeToMSDFShape( &font, codepoint );
 		// no idea why the translation needs to be * 0.5f
 		msdfgen::Projection projection(
-			msdfgen::Vector2( scale * 64.0f * atlas_glyph_embox_size ),
-			msdfgen::Vector2( ( padding - glyph.x0 * scale * 64.0f ) * 0.5f, ( padding - glyph.y0 * scale * 64.0f ) * 0.5f )
+			msdfgen::Vector2( scale * stb_to_shape_units * atlas_glyph_embox_size ),
+			msdfgen::Vector2( ( padding - glyph.x0 * scale * stb_to_shape_units ) * 0.5f, ( padding - glyph.y0 * scale * stb_to_shape_units ) * 0.5f )
 		);
-		msdfgen::Range range( -range_in_ems, range_in_ems );
+		float pixels_per_shape_unit = scale * stb_to_shape_units * atlas_glyph_embox_size;
+		msdfgen::Range range( -padding / pixels_per_shape_unit, padding / pixels_per_shape_unit );
 
 		stbrp_rect uvs = rects[ i ];
 		Span2D< Vec3 > pixels = AllocSpan2D< Vec3 >( &temp, uvs.w, uvs.h );
 		msdfgen::BitmapRef< float, 3 > bitmap( pixels.ptr->ptr(), pixels.w, pixels.h );
 		{
 			TracyZoneScopedN( "edgeColoringSimple" );
-			msdfgen::edgeColoringSimple( shape, 3 );
+			msdfgen::edgeColoringSimple( shape, 2.5 );
 		}
 		{
 			TracyZoneScopedN( "generateMSDF" );

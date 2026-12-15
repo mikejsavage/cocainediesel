@@ -294,7 +294,8 @@ int main( int argc, char ** argv ) {
 	constexpr int atlas_width = 2048; // pixels
 	constexpr int atlas_height = 1024; // pixels
 	constexpr size_t atlas_glyph_embox_size = 64; // pixels
-	constexpr float padding = 16.0f;
+	constexpr float padding = 16.0f; // how much the glyph gets padded in the atlas
+	constexpr float range = 16.0f; // the SDF range
 	constexpr float stb_to_shape_units = 64.0f;
 
 	constexpr size_t arena_size = Megabytes( 100 );
@@ -315,7 +316,7 @@ int main( int argc, char ** argv ) {
 	int ascent, descent;
 	stbtt_GetFontVMetrics( &font, &ascent, &descent, 0 );
 	float scale = stbtt_ScaleForMappingEmToPixels( &font, 1.0f );
-	float dSDF_dUV = 1.0f / ( padding * 2.0f );
+	float dSDF_dUV = 1.0f / ( range * 2.0f );
 
 	size_t max_codepoints = 0;
 	for( auto [ lo, hi ] : codepoint_ranges ) {
@@ -394,7 +395,7 @@ int main( int argc, char ** argv ) {
 			msdfgen::Vector2( ( padding - glyph.x0 * scale * stb_to_shape_units ) * 0.5f, ( padding - glyph.y0 * scale * stb_to_shape_units ) * 0.5f )
 		);
 		float pixels_per_shape_unit = scale * stb_to_shape_units * atlas_glyph_embox_size;
-		msdfgen::Range range( -padding / pixels_per_shape_unit, padding / pixels_per_shape_unit );
+		msdfgen::Range range( -range / pixels_per_shape_unit, range / pixels_per_shape_unit );
 
 		stbrp_rect uvs = rects[ i ];
 		Span2D< Vec3 > pixels = AllocSpan2D< Vec3 >( &temp, uvs.w, uvs.h );

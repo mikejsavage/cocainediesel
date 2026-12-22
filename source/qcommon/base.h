@@ -70,7 +70,7 @@ struct DeferHelper {
  * Span
  */
 
-constexpr Span< const char > operator""_sp( const char * str, size_t n ) {
+consteval Span< const char > operator""_sp( const char * str, size_t n ) {
 	return Span< const char >( str, n );
 }
 

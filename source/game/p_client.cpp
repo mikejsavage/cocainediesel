@@ -372,69 +372,8 @@ void G_ClientRespawn( edict_t *self, bool ghost ) {
 	GT_CallPlayerRespawned( self, old_team, self->s.team );
 
 	if( !ghost ) {
-		G_RespawnEffect( self );
+		G_SpawnEvent( EV_SOUND_ORIGIN, StringHash( "sounds/world/tele_in" ).hash, self->s.origin );
 	}
-}
-
-bool G_PlayerCanTeleport( edict_t *player ) {
-	if( !player->r.client ) {
-		return false;
-	}
-	if( player->r.client->ps.pmove.pm_type > PM_SPECTATOR ) {
-		return false;
-	}
-	return true;
-}
-
-void G_TeleportPlayer( edict_t *player, edict_t *dest ) {
-	gclient_t *client = player->r.client;
-
-	if( !dest ) {
-		return;
-	}
-	if( !client ) {
-		return;
-	}
-
-	// draw the teleport entering effect
-	G_TeleportEffect( player, false );
-
-	//
-	// teleport the player
-	//
-
-	// from racesow - use old pmove velocity
-	Vec3 velocity = client->old_pmove.velocity;
-
-	velocity.z = 0; // ignore vertical velocity
-	float speed = Length( velocity );
-
-	Vec3 forward;
-	AngleVectors( dest->s.angles, &forward, NULL, NULL );
-	client->ps.pmove.velocity = forward * speed;
-
-	client->ps.viewangles = dest->s.angles;
-	client->ps.pmove.origin = dest->s.origin;
-
-	client->ps.pmove.angles = EulerDegrees3( client->ucmd.angles );
-
-	player->s.teleported = true;
-
-	// update the entity from the pmove
-	player->s.angles = client->ps.viewangles;
-	player->s.origin = client->ps.pmove.origin;
-	player->velocity = client->ps.pmove.velocity;
-
-	// unlink to make sure it can't possibly interfere with KillBox
-	GClip_UnlinkEntity( player );
-
-	// kill anything at the destination
-	KillBox( player, WorldDamage_Telefrag, Vec3( 0.0f ) );
-
-	GClip_LinkEntity( player );
-
-	// add the teleport effect at the destination
-	G_TeleportEffect( player, true );
 }
 
 //==============================================================

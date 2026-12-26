@@ -511,12 +511,12 @@ static MTL::VertexFormat VertexFormatToMetal( VertexFormat format ) {
 		case VertexFormat_U8x4: return MTL::VertexFormatUChar4;
 		case VertexFormat_U8x4_01: return MTL::VertexFormatUChar4Normalized;
 
-		case VertexFormat_U16x2: return MTL::VertexFormatUChar2;
-		case VertexFormat_U16x2_01: return MTL::VertexFormatUChar2Normalized;
-		case VertexFormat_U16x3: return MTL::VertexFormatUChar3;
-		case VertexFormat_U16x3_01: return MTL::VertexFormatUChar3Normalized;
-		case VertexFormat_U16x4: return MTL::VertexFormatUChar4;
-		case VertexFormat_U16x4_01: return MTL::VertexFormatUChar4Normalized;
+		case VertexFormat_U16x2: return MTL::VertexFormatUShort2;
+		case VertexFormat_U16x2_01: return MTL::VertexFormatUShort2Normalized;
+		case VertexFormat_U16x3: return MTL::VertexFormatUShort3;
+		case VertexFormat_U16x3_01: return MTL::VertexFormatUShort3Normalized;
+		case VertexFormat_U16x4: return MTL::VertexFormatUShort4;
+		case VertexFormat_U16x4_01: return MTL::VertexFormatUShort4Normalized;
 
 		case VertexFormat_U10x3_U2x1_01: return MTL::VertexFormatUInt1010102Normalized;
 

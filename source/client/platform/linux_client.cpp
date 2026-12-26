@@ -23,7 +23,7 @@ bool OpenInWebBrowser( const char * url ) {
 		return true;
 
 	execlp( "xdg-open", "xdg-open", url, ( char * ) 0 );
-
+	_exit( 1 );
 	return false;
 }
 

@@ -539,10 +539,10 @@ static VulkanDevice CreateDevice( VkInstance instance ) {
 		bool has_present_id = false;
 		bool has_present_wait = false;
 		for( VkExtensionProperties e : VulkanSpan< VkExtensionProperties >( &temp, CurrentSourceLocation(), vkEnumerateDeviceExtensionProperties, device.physical_device, nullptr ) ) {
-			if( strcmp( e.extensionName, VK_KHR_PRESENT_ID_EXTENSION_NAME ) ) {
+			if( StrEqual( e.extensionName, VK_KHR_PRESENT_ID_EXTENSION_NAME ) ) {
 				has_present_id = true;
 			}
-			if( strcmp( e.extensionName, VK_KHR_PRESENT_WAIT_EXTENSION_NAME ) ) {
+			if( StrEqual( e.extensionName, VK_KHR_PRESENT_WAIT_EXTENSION_NAME ) ) {
 				has_present_wait = true;
 			}
 		}

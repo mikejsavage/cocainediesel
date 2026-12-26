@@ -133,7 +133,6 @@ static void ExecConfig( const char * path ) {
 		}
 
 		i++;
-		if( i > 500 ) abort();
 	}
 }
 

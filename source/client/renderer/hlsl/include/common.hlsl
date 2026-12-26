@@ -34,7 +34,7 @@ float4 sRGBToLinear( uint srgb ) {
 		sRGBToLinear( DequantizeU8( r ) ),
 		sRGBToLinear( DequantizeU8( g ) ),
 		sRGBToLinear( DequantizeU8( b ) ),
-		sRGBToLinear( DequantizeU8( a ) )
+		DequantizeU8( a )
 	);
 }
 

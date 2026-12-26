@@ -620,11 +620,11 @@ static void BombGiveToRandom() {
 		s32 player_num = server_gs.gameState.teams[ AttackingTeam() ].player_indices[ i ] - 1;
 		edict_t * ent = PLAYERENT( player_num );
 		if( ent->s.type == ET_GHOST ) {
-			G_DebugPrint( "BombGiveToRandom: %s spectating", server_gs.gameState.players[ PLAYERNUM( ent ) ] );
+			G_DebugPrint( "BombGiveToRandom: %s spectating", server_gs.gameState.players[ PLAYERNUM( ent ) ].name );
 			num_players--;
 		}
 		else if( HasAnyBit( ent->s.svflags, SVF_FAKECLIENT ) ) {
-			G_DebugPrint( "BombGiveToRandom: %s bot", server_gs.gameState.players[ PLAYERNUM( ent ) ] );
+			G_DebugPrint( "BombGiveToRandom: %s bot", server_gs.gameState.players[ PLAYERNUM( ent ) ].name );
 			num_bots++;
 		}
 	}
@@ -639,17 +639,17 @@ static void BombGiveToRandom() {
 		s32 player_num = PLAYERNUM( ent );
 		if( ent->s.type != ET_GHOST && ( all_bots || !HasAnyBit( ent->s.svflags, SVF_FAKECLIENT ) ) ) {
 			if( seen == carrier ) {
-				G_DebugPrint( "BombGiveToRandom: picked %s", server_gs.gameState.players[ player_num ] );
+				G_DebugPrint( "BombGiveToRandom: picked %s", server_gs.gameState.players[ player_num ].name );
 				BombSetCarrier( player_num, true );
 				break;
 			}
 			else {
-				G_DebugPrint( "BombGiveToRandom: %s (%d) wasn't it", server_gs.gameState.players[ PLAYERNUM( ent ) ], seen );
+				G_DebugPrint( "BombGiveToRandom: %s (%d) wasn't it", server_gs.gameState.players[ PLAYERNUM( ent ) ].name, seen );
 			}
 			seen++;
 		}
 		else {
-			G_DebugPrint( "BombGiveToRandom: %s doesn't count at all", server_gs.gameState.players[ PLAYERNUM( ent ) ] );
+			G_DebugPrint( "BombGiveToRandom: %s doesn't count at all", server_gs.gameState.players[ PLAYERNUM( ent ) ].name );
 		}
 	}
 }

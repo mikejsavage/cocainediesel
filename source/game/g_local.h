@@ -272,7 +272,7 @@ void G_ChatMsg( edict_t * ent, const edict_t * who, bool teamonly, Span< const c
 [[gnu::format( printf, 2, 3 )]] void G_CenterPrintMsg( edict_t * ent, const char * format, ... );
 void G_ClearCenterPrint( edict_t * ent );
 
-void G_DebugPrint( const char * format, ... );
+[[gnu::format( printf, 1, 2 )]] void G_DebugPrint( const char * format, ... );
 
 edict_t * G_Sound( edict_t * owner, StringHash sound );
 edict_t * G_PositionedSound( Vec3 origin, StringHash sound );

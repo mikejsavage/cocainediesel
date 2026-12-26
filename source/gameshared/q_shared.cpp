@@ -171,7 +171,7 @@ static Optional< s64 > SpanToS64( Span< const char > str ) {
 	if( str[ 0 ] == '-' ) {
 		static_assert( S64_MAX == -( S64_MIN + 1 ) );
 
-		Optional< u64 > u = SpanToU64( str );
+		Optional< u64 > u = SpanToU64( str + 1 );
 		if( !u.exists || u.value > u64( S64_MAX ) + 1 ) // S64_MAX + 1 == -S64_MIN
 			return NONE;
 		return -s64( u.value );

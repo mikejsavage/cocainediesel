@@ -131,7 +131,7 @@ bool DNS( const char * hostname, NetAddress * address, DNSFamily family ) {
 	}
 
 	sockaddr_storage storage = { };
-	memcpy( &storage, addresses->ai_addr, sizeof( *addresses->ai_addr ) );
+	memcpy( &storage, addresses->ai_addr, addresses->ai_addrlen );
 	*address = SockaddrToNetAddress( &storage );
 	freeaddrinfo( addresses );
 	return true;

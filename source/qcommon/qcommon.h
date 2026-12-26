@@ -200,9 +200,6 @@ void Com_DeferQuit();
 connstate_t Com_ClientState();
 void Com_SetClientState( connstate_t state );
 
-bool Com_DemoPlaying();
-void Com_SetDemoPlaying( bool state );
-
 server_state_t Com_ServerState();
 void Com_SetServerState( server_state_t state );
 

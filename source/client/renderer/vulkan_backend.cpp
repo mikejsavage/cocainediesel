@@ -2541,6 +2541,7 @@ void NewSampler( SamplerType type, const SamplerConfig & config ) {
 		.maxAnisotropy = 16.0f,
 		.compareEnable = config.shadowmap_sampler,
 		.compareOp = VK_COMPARE_OP_GREATER_OR_EQUAL,
+		.maxLod = VK_LOD_CLAMP_NONE,
 	};
 
 	VkSampler sampler;

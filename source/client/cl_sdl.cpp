@@ -91,7 +91,7 @@ SDL_Window * CreateWindow( WindowMode mode ) {
 		int w, h;
 		u8 * pixels = stbi_load_from_memory( icon_png, icon_png_len, &w, &h, NULL, 4 );
 		Assert( pixels != NULL );
-		SDL_Surface * icon = TrySDLR( SDL_Surface *, SDL_CreateSurfaceFrom, w, h, SDL_PIXELFORMAT_RGBA8888, pixels, w * 4 );
+		SDL_Surface * icon = TrySDLR( SDL_Surface *, SDL_CreateSurfaceFrom, w, h, SDL_PIXELFORMAT_RGBA32, pixels, w * 4 );
 		TrySDL( SDL_SetWindowIcon, window, icon );
 		SDL_DestroySurface( icon );
 		stbi_image_free( pixels );

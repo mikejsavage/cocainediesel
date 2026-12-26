@@ -304,7 +304,7 @@ R VisitShaderDescriptors( F f, Rest... rest ) {
 				.field = &Shaders::text,
 				.src = "text",
 				.output_format = depthless,
-				.mesh_variants = { ImGuiVertexDescriptor() },
+				.mesh_variants = { ImGuiVertexDescriptor(), text_3d_vertex_descriptor },
 				.blend_func = BlendFunc_Blend,
 			},
 			GraphicsShaderDescriptor {

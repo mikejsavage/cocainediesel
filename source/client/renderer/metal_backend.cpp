@@ -318,7 +318,7 @@ void NewSampler( SamplerType type, const SamplerConfig & config ) {
 	desc->setMipFilter( config.filter ? MTL::SamplerMipFilterLinear : MTL::SamplerMipFilterNearest );
 
 	if( config.shadowmap_sampler ) {
-		desc->setCompareFunction( MTL::CompareFunctionLess );
+		desc->setCompareFunction( MTL::CompareFunctionGreaterEqual );
 	}
 
 	desc->setSupportArgumentBuffers( true );

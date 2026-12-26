@@ -1,5 +1,4 @@
 #include "qcommon/base.h"
-#include "qcommon/srgb.h"
 #include "gameshared/q_math.h"
 
 static u8 LinearTosRGB( float linear ) {

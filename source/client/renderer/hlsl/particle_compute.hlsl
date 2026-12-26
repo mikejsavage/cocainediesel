@@ -10,7 +10,7 @@
 Particle SimulateParticle( Particle old_particle, float dt ) {
 	half hdt = ( half ) dt;
 	Particle particle = old_particle;
-	particle.age += hdt;
+	particle.age += dt;
 	particle.position += particle.velocity * dt;
 	particle.angle += particle.angular_velocity * hdt;
 	particle.velocity.z += particle.gravity * hdt;

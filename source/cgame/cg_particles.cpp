@@ -819,6 +819,7 @@ static void EmitParticle( ParticleSystem * ps, float lifetime, Vec3 position, Ve
 		.start_color = LinearTosRGB( start_color ),
 		.end_color = LinearTosRGB( end_color ),
 		.position = position,
+		.lifetime = lifetime,
 		.angle = FloatToHalf( angle ),
 		.velocity = FloatToHalf( velocity ),
 		.angular_velocity = FloatToHalf( angular_velocity ),
@@ -831,8 +832,6 @@ static void EmitParticle( ParticleSystem * ps, float lifetime, Vec3 position, Ve
 		.trim = sprite.trim,
 		.start_size = FloatToHalf( start_size ),
 		.end_size = FloatToHalf( end_size ),
-		.age = FloatToHalf( 0.0f ),
-		.lifetime = FloatToHalf( lifetime ),
 		.flags = checked_cast< u16 >( flags ),
 	};
 

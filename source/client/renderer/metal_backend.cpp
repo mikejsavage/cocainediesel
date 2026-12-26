@@ -36,7 +36,7 @@ struct ArgumentBufferEncoder {
 };
 
 struct RenderPipeline {
-	Span< char > name;
+	Span< const char > name;
 
 	struct Variant {
 		MTL::RenderPipelineState * msaa_variants[ Log2( MaxMSAA ) + 1 ];
@@ -908,6 +908,7 @@ void EncodeScissor( Opaque< CommandBuffer > ocb, Optional< Scissor > scissor ) {
 	}
 
 static void DeleteComputePipeline( const ComputePipeline & shader ) {
+	Free( sys_allocator, shader.name.ptr );
 	shader.args.encoder->release();
 	shader.pso->release();
 }
@@ -955,7 +956,7 @@ PoolHandle< ComputePipeline > NewComputePipeline( Span< const char > path, Optio
 	Assert( args.exists );
 
 	return compute_pipelines.upsert( old_pipeline, ComputePipeline {
-		.name = path,
+		.name = CloneSpan( sys_allocator, path ),
 		.pso = pso,
 		.args = args.value,
 	} );

@@ -91,7 +91,7 @@ static void MakeSpaceAndPrint( Span< const char > str ) {
 		trim += newline - ( console.log.c_str() + trim ) + 1;
 	}
 
-	console.log.remove( 0, trim );
+	console.log.trim_start( trim );
 	console.log += str;
 }
 

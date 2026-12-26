@@ -52,11 +52,9 @@ public:
 		buf[ len ] = '\0';
 	}
 
-	void remove( size_t start, size_t n ) {
-		if( start >= len )
-			return;
-		size_t to_remove = Min2( len - start, n );
-		memmove( buf + start, buf + start + to_remove, len - to_remove );
+	void trim_start( size_t n ) {
+		size_t to_remove = Min2( len, n );
+		memmove( buf, buf + to_remove, len - to_remove );
 		len -= to_remove;
 		buf[ len ] = '\0';
 	}

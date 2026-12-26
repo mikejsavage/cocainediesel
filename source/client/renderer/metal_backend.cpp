@@ -575,6 +575,10 @@ static Optional< ArgumentBufferEncoder > ParseArgumentBuffer( MTL::Function * fu
 
 static void DeleteRenderPipeline( const RenderPipeline & shader ) {
 	Free( sys_allocator, shader.name.ptr );
+
+	shader.render_pass_args.encoder->release();
+	shader.draw_call_args.encoder->release();
+
 	for( const auto & [ _, mesh_variant ] : shader.mesh_variants ) {
 		for( MTL::RenderPipelineState * pso : mesh_variant.msaa_variants ) {
 			if( pso != NULL ) {
@@ -1078,6 +1082,7 @@ void ShutdownRenderBackend() {
 	}
 
 	for( ComputePipeline shader : compute_pipelines ) {
+		shader.args.encoder->release();
 		shader.pso->release();
 	}
 

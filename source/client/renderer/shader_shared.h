@@ -169,7 +169,7 @@ struct Particle {
 	RGBA8 end_color;
 	Vec3 position;
 	float age;
-	float lifetime;
+	f16 lifetime;
 	f16 angle;
 	f16x3 velocity;
 	f16 angular_velocity;

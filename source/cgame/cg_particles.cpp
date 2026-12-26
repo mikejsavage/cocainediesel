@@ -819,7 +819,7 @@ static void EmitParticle( ParticleSystem * ps, float lifetime, Vec3 position, Ve
 		.start_color = LinearTosRGB( start_color ),
 		.end_color = LinearTosRGB( end_color ),
 		.position = position,
-		.lifetime = lifetime,
+		.lifetime = FloatToHalf( lifetime ),
 		.angle = FloatToHalf( angle ),
 		.velocity = FloatToHalf( velocity ),
 		.angular_velocity = FloatToHalf( angular_velocity ),

@@ -32,7 +32,7 @@ static Time lastclientVote[MAX_CLIENTS];
 static constexpr Time callvote_duration = Seconds( 20 );
 
 static constexpr float callvoteElectPercent = 55.0f / 100.0f;
-static constexpr Time callvoteCooldown = Seconds( 5000 );
+static constexpr Time callvoteCooldown = Seconds( 5 );
 static constexpr Time voteChangeCooldown = Milliseconds( 500 );
 
 // Data that can be used by the vote specific functions

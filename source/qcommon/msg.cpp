@@ -235,8 +235,8 @@ static void Delta( DeltaBuffer * buf, MinMax3 & b, const MinMax3 & baseline ) {
 
 static void Delta( DeltaBuffer * buf, RGBA8 & rgba, const RGBA8 & baseline ) {
 	Delta( buf, rgba.r, baseline.r );
-	Delta( buf, rgba.g, baseline.b );
-	Delta( buf, rgba.b, baseline.g );
+	Delta( buf, rgba.g, baseline.g );
+	Delta( buf, rgba.b, baseline.b );
 	Delta( buf, rgba.a, baseline.a );
 }
 

@@ -13,13 +13,11 @@
 
 static NS::AutoreleasePool * global_pool;
 
-void InitClientPlatform() { }
-
-void CreateAutoreleasePoolOnMacOS() {
+void InitClientPlatform() {
 	global_pool = NS::AutoreleasePool::alloc()->init();
 }
 
-void ReleaseAutoreleasePoolOnMacOS() {
+void ShutdownClientPlatform() {
 	global_pool->release();
 }
 

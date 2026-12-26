@@ -8,9 +8,7 @@
 #include <unistd.h>
 
 void InitClientPlatform() { }
-
-void CreateAutoreleasePoolOnMacOS() { }
-void ReleaseAutoreleasePoolOnMacOS() { }
+void ShutdownClientPlatform() { }
 
 void ShowErrorMessage( const char * msg, const char * file, int line ) {
 	printf( "%s (%s:%d)\n", msg, file, line );

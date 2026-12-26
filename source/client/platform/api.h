@@ -1,8 +1,6 @@
 #pragma once
 
 void InitClientPlatform();
-
-void CreateAutoreleasePoolOnMacOS();
-void ReleaseAutoreleasePoolOnMacOS();
+void ShutdownClientPlatform();
 
 bool OpenInWebBrowser( const char * url );

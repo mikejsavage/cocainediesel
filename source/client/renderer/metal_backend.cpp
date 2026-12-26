@@ -439,6 +439,7 @@ Opaque< BackendTexture > NewBackendTexture( GPUSlabAllocator * a, const TextureC
 	descriptor->setWidth( config.width );
 	descriptor->setHeight( config.height );
 	descriptor->setArrayLength( Default( config.num_layers, 1_u32 ) );
+	descriptor->setSampleCount( config.msaa_samples );
 	descriptor->setMipmapLevelCount( config.num_mipmaps );
 	if( swizzle.exists ) {
 		descriptor->setSwizzle( swizzle.value );

@@ -901,11 +901,12 @@ void EncodeIndirectDrawCall( Opaque< CommandBuffer > ocb, const PipelineState & 
 void EncodeScissor( Opaque< CommandBuffer > ocb, Optional< Scissor > scissor ) {
 	if( scissor.exists ) {
 		Scissor s = scissor.value;
-		ocb.unwrap()->rce->setScissorRect( MTL::ScissorRect { s.x, s.y, s.w, s.y } );
+		ocb.unwrap()->rce->setScissorRect( MTL::ScissorRect { s.x, s.y, s.w, s.h } );
 	}
 	else {
 		ocb.unwrap()->rce->setScissorRect( ocb.unwrap()->no_scissor );
 	}
+}
 
 static void DeleteComputePipeline( const ComputePipeline & shader ) {
 	Free( sys_allocator, shader.name.ptr );

@@ -3,7 +3,7 @@
 
 u8 LinearTosRGB( float linear ) {
 	if( linear <= 0.0031308f )
-		return linear * 12.92f;
+		return Quantize01< u8 >( linear * 12.92f );
 	return Quantize01< u8 >( 1.055f * powf( linear, 1.0f / 2.4f ) - 0.055f );
 }
 

@@ -189,7 +189,7 @@ DevToolCleanupCallback DrawModelViewer() {
 				Span< Transform > upper = SampleAnimation( &temp, gltf, upper_t, state.animation1.index );
 
 				if( state.additive_animation.index < gltf->animations.n ) {
-					float add_duration = gltf->animations[ state.animation2.index ].duration;
+					float add_duration = gltf->animations[ state.additive_animation.index ].duration;
 					float add_t = ToSeconds( cls.monotonicTime - state.additive_animation.start_time );
 					if( add_t < add_duration ) {
 						Span< Transform > additive = SampleAnimation( &temp, gltf, add_t, state.additive_animation.index );

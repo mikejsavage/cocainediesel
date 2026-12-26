@@ -2426,7 +2426,7 @@ Opaque< BackendTexture > NewBackendTexture( GPUSlabAllocator * a, const TextureC
 
 	Optional< GPUAllocation > dedicated_allocation = NONE;
 	if( config.dedicated_allocation ) {
-		dedicated_allocation = GPUMalloc( memory_requirements.size, true );
+		dedicated_allocation = GPUMalloc( memory_requirements.size, true, image );
 		VK_CHECK( vkBindImageMemory( global_device.device, image, dedicated_allocation->memory, 0 ) );
 	}
 	else {

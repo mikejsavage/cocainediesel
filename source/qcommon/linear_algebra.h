@@ -192,7 +192,7 @@ constexpr Vec4 operator/( Vec4 v, float inv_scale ) { return v * ( 1.0f / inv_sc
 
 constexpr void operator*=( Vec4 & lhs, Vec4 rhs ) { lhs = lhs * rhs; }
 
-constexpr void operator*=( Vec4 & v, float scale ) { v = v / scale; }
+constexpr void operator*=( Vec4 & v, float scale ) { v = v * scale; }
 constexpr void operator/=( Vec4 & v, float inv_scale ) { v = v / inv_scale; }
 
 constexpr Vec4 operator-( Vec4 v ) { return Vec4( -v.x, -v.y, -v.z, -v.w ); }

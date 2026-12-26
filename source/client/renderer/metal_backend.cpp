@@ -906,9 +906,17 @@ void EncodeScissor( Opaque< CommandBuffer > ocb, Optional< Scissor > scissor ) {
 	else {
 		ocb.unwrap()->rce->setScissorRect( ocb.unwrap()->no_scissor );
 	}
+
+static void DeleteComputePipeline( const ComputePipeline & shader ) {
+	shader.args.encoder->release();
+	shader.pso->release();
 }
 
 PoolHandle< ComputePipeline > NewComputePipeline( Span< const char > path, Optional< PoolHandle< ComputePipeline > > old_pipeline ) {
+	if( old_pipeline.exists ) {
+		DeleteComputePipeline( compute_pipelines[ old_pipeline.value ] );
+	}
+
 	TempAllocator temp = cls.frame_arena.temp();
 
 	Span< const u8 > metallib = AssetBinary( temp.sv( "{}.metallib", path ) );
@@ -946,7 +954,7 @@ PoolHandle< ComputePipeline > NewComputePipeline( Span< const char > path, Optio
 	Optional< ArgumentBufferEncoder > args = ParseArgumentBuffer( compute_main, reflection->arguments(), DescriptorSetType( 0 ) );
 	Assert( args.exists );
 
-	return compute_pipelines.allocate( ComputePipeline {
+	return compute_pipelines.upsert( old_pipeline, ComputePipeline {
 		.name = path,
 		.pso = pso,
 		.args = args.value,
@@ -1082,8 +1090,7 @@ void ShutdownRenderBackend() {
 	}
 
 	for( ComputePipeline shader : compute_pipelines ) {
-		shader.args.encoder->release();
-		shader.pso->release();
+		DeleteComputePipeline( shader );
 	}
 
 	for( MTL::SamplerState * sampler : samplers ) {

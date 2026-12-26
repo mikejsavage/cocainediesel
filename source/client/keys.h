@@ -10,7 +10,6 @@ enum Key {
 	Key_Backspace,
 	Key_CapsLock,
 	Key_ScrollLock,
-	Key_NumLock,
 	Key_Pause,
 
 	Key_UpArrow,

@@ -351,6 +351,11 @@ void RendererBeginFrame( u32 viewport_width, u32 viewport_height, bool minimized
 		Cvar_Set( "r_shadow_quality", r_shadow_quality->default_value );
 	}
 
+	if( !IsPowerOf2( r_samples->integer ) || r_samples->integer < 0 || !HasAnyBit( RenderBackendSupportedMSAA(), u32( r_samples->integer ) ) ) {
+		Com_Printf( "Invalid r_samples value (%d), resetting\n", r_samples->integer );
+		Cvar_Set( "r_samples", r_samples->default_value );
+	}
+
 	frame_static.viewport_width = Max2( 1_u32, viewport_width );
 	frame_static.viewport_height = Max2( 1_u32, viewport_height ),
 	frame_static.viewport = Vec2( viewport_width, viewport_height );
@@ -363,11 +368,6 @@ void RendererBeginFrame( u32 viewport_width, u32 viewport_height, bool minimized
 
 	int capture = 0;
 	RenderBackendBeginFrame( vsync, capture );
-
-	if( !IsPowerOf2( r_samples->integer ) || r_samples->integer < 0 || !HasAnyBit( RenderBackendSupportedMSAA(), u32( r_samples->integer ) ) ) {
-		Com_Printf( "Invalid r_samples value (%d), resetting\n", r_samples->integer );
-		Cvar_Set( "r_samples", r_samples->default_value );
-	}
 
 	if( frame_static.viewport_resized || frame_static.msaa_samples != last_msaa || frame_static.shadow_quality != last_shadow_quality ) {
 		CreateRenderTargets( last_viewport_width == 0 );

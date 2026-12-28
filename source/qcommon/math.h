@@ -24,8 +24,8 @@ extern "C" float copysignf( float, float );
 
 constexpr float PI = 3.14159265358979323846f;
 
-constexpr float Radians( float d ) { return d * PI / 180.0f; }
-constexpr float Degrees( float r ) { return r * 180.0f / PI; }
+constexpr float Radians( float d ) { return d * ( PI / 180.0f ); }
+constexpr float Degrees( float r ) { return r * ( 180.0f / PI ); }
 
 template< typename T >
 constexpr T Abs( const T & x ) {

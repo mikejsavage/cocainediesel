@@ -1,0 +1,2 @@
+dieselmaster:
+	go build -ldflags "-s" -tags "osusergo netgo" dieselmaster.go

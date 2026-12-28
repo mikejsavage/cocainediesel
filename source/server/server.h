@@ -187,7 +187,6 @@ extern Cvar * sv_hostname;
 extern Cvar * sv_maxclients;
 
 extern Cvar * sv_showChallenge;
-extern Cvar * sv_showInfoQueries;
 
 extern Cvar * sv_public;         // should heartbeats be sent
 

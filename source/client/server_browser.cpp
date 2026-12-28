@@ -96,28 +96,28 @@ void RefreshServerBrowser() {
 	StartDownload( &master_server_request, url, HandleMasterServerResponse );
 }
 
-void ParseGameServerResponse( msg_t * msg, const NetAddress & address ) {
-	// parse the response
-	Time timestamp;
-	char name[ 128 ];
-	char map[ 32 ];
-	int num_players;
-	int max_players;
+void ParseServerInfo( msg_t * msg, const NetAddress & address ) {
+	Time request_time = { MSG_ReadUint64( msg ) };
+	const char * name = MSG_ReadString( msg );
+	const char * map = MSG_ReadString( msg );
+	u8 num_players = MSG_ReadUint8( msg );
+	u8 max_players = MSG_ReadUint8( msg );
 
-	const char * info = MSG_ReadString( msg );
-	int parsed = sscanf( info, "%" SCNu64 "\\\\n\\\\%127[^\\]\\\\m\\\\%31[^\\]\\\\u\\\\%d/%d\\\\EOT",
-		&timestamp.flicks, name, map, &num_players, &max_players );
-	if( parsed != 6 ) {
+	if( msg->readcount != msg->cursize || strlen( name ) >= sizeof( &ServerBrowserEntry::name ) || strlen( map ) >= sizeof( &ServerBrowserEntry::map ) ) {
 		return;
 	}
 
-	ServerBrowserEntry server = { };
-	server.address = address;
+	Time ping = Min2( cls.monotonicTime - request_time, Milliseconds( 9999 ) );
+
+	ServerBrowserEntry server = {
+		.address = address,
+		.ping = u16( ping.flicks / ( GGTIME_FLICKS_PER_SECOND / 1000 ) ),
+		.num_players = num_players,
+		.max_players = max_players,
+	};
+
 	SafeStrCpy( server.name, name, sizeof( server.name ) );
 	SafeStrCpy( server.map, map, sizeof( server.map ) );
-	server.ping = ToSeconds( Min2( cls.monotonicTime - timestamp, Milliseconds( 9999 ) ) ) * 1000.0f;
-	server.num_players = num_players;
-	server.max_players = max_players;
 
 	servers.add( server );
 }

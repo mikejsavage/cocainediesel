@@ -270,8 +270,6 @@ void Qcommon_Init( int argc, char ** argv ) {
 	logconsole_flush = NewCvar( "logconsole_flush", "0", CvarFlag_Archive );
 	logconsole_timestamp = NewCvar( "logconsole_timestamp", "0", CvarFlag_Archive );
 
-	NewCvar( "gamename", APPLICATION_NOSPACES, CvarFlag_ServerInfo | CvarFlag_ReadOnly );
-
 	InitCSPRNG();
 
 	InitNetworking();

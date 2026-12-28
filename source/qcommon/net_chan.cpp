@@ -89,7 +89,7 @@ static Cvar * net_showfragments;
 *
 * Sends an out-of-band datagram
 */
-static void Netchan_OutOfBand( Socket socket, const NetAddress & address, const void * data, size_t length ) {
+void Netchan_OutOfBand( Socket socket, const NetAddress & address, const void * data, size_t length ) {
 	uint8_t send_buf[MAX_PACKETLEN];
 	msg_t send = NewMSGWriter( send_buf, sizeof( send_buf ) );
 

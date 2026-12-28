@@ -355,7 +355,7 @@ static void CL_ConnectionlessPacket( const NetAddress & address, msg_t * msg ) {
 	}
 
 	if( args.tokens[ 0 ] == "info" ) {
-		ParseGameServerResponse( msg, address );
+		ParseServerInfo( msg, address );
 		return;
 	}
 

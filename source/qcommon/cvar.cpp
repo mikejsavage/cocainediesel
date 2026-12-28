@@ -89,7 +89,7 @@ void Cvar_SetInteger( Span< const char > name, int value ) {
 }
 
 Cvar * NewCvar( Span< const char > name, Span< const char > value, CvarFlags flags ) {
-	if( HasAnyBit( flags, CvarFlag_UserInfo | CvarFlag_ServerInfo ) ) {
+	if( HasAnyBit( flags, CvarFlag_UserInfo ) ) {
 		Assert( Cvar_InfoValidate( name, true ) );
 		Assert( Cvar_InfoValidate( value, false ) );
 	}
@@ -132,7 +132,7 @@ void Cvar_Set( Span< const char > name, Span< const char > value ) {
 		return;
 	}
 
-	if( HasAnyBit( cvar->flags, CvarFlag_UserInfo | CvarFlag_ServerInfo ) ) {
+	if( HasAnyBit( cvar->flags, CvarFlag_UserInfo ) ) {
 		if( !Cvar_InfoValidate( value, false ) ) {
 			Com_Printf( "invalid info cvar value\n" );
 			return;
@@ -305,10 +305,6 @@ static const char * MakeInfoString( CvarFlags flag ) {
 
 const char * Cvar_GetUserInfo() {
 	return MakeInfoString( CvarFlag_UserInfo );
-}
-
-const char * Cvar_GetServerInfo() {
-	return MakeInfoString( CvarFlag_ServerInfo );
 }
 
 void Cvar_Init() {

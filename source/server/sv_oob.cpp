@@ -21,7 +21,6 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "server/server.h"
 #include "qcommon/version.h"
 #include "qcommon/curl.h"
-#include "qcommon/string.h"
 #include "qcommon/time.h"
 
 static CurlRequest ipv4_heartbeat, ipv6_heartbeat;
@@ -58,124 +57,23 @@ void SV_Heartbeat() {
 	StartDownload( &ipv6_heartbeat, url, HeartbeatDone, CurlRequestFamily_IPv6 );
 }
 
-//============================================================================
-
-/*
-* SV_LongInfoString
-* Builds the string that is sent as heartbeats and status replies
-*/
-static char *SV_LongInfoString( bool fullStatus ) {
-	char tempstr[1024] = { 0 };
-	static char status[MAX_MSGLEN - 16];
-	int i, bots, count;
-	client_t *cl;
-	size_t statusLength;
-	size_t tempstrLength;
-
-	SafeStrCpy( status, Cvar_GetServerInfo(), sizeof( status ) );
-
-	statusLength = strlen( status );
-
-	bots = 0;
-	count = 0;
-	for( i = 0; i < sv_maxclients->integer; i++ ) {
-		cl = &svs.clients[i];
-		if( cl->state >= CS_CONNECTED ) {
-			if( cl->edict->s.svflags & SVF_FAKECLIENT ) {
-				bots++;
-			}
-			count++;
-		}
-	}
-
-	if( bots ) {
-		snprintf( tempstr, sizeof( tempstr ), "\\bots\\%i", bots );
-	}
-	snprintf( tempstr + strlen( tempstr ), sizeof( tempstr ) - strlen( tempstr ), "\\clients\\%i%s", count, fullStatus ? "\n" : "" );
-	tempstrLength = strlen( tempstr );
-	if( statusLength + tempstrLength >= sizeof( status ) ) {
-		return status; // can't hold any more
-	}
-	SafeStrCpy( status + statusLength, tempstr, sizeof( status ) - statusLength );
-	statusLength += tempstrLength;
-
-	if( fullStatus ) {
-		for( i = 0; i < sv_maxclients->integer; i++ ) {
-			cl = &svs.clients[i];
-			if( cl->state >= CS_CONNECTED ) {
-				snprintf( tempstr, sizeof( tempstr ), "%i %i \"%s\" %i\n",
-					cl->edict->r.client->frags, cl->ping, cl->edict->r.client->name, cl->edict->s.team );
-				tempstrLength = strlen( tempstr );
-				if( statusLength + tempstrLength >= sizeof( status ) ) {
-					break; // can't hold any more
-				}
-				SafeStrCpy( status + statusLength, tempstr, sizeof( status ) - statusLength );
-				statusLength += tempstrLength;
-			}
-		}
-	}
-
-	return status;
-}
-
-//==============================================================================
-//
-//OUT OF BAND COMMANDS
-//
-//==============================================================================
-
 static void SVC_InfoResponse( const NetAddress & address, const Tokenized & args ) {
-	if( sv_showInfoQueries->integer ) {
-		Com_GGPrint( "Info Packet {} {}", address, args.tokens[ 1 ] );
-	}
-
 	int num_players = 0;
-	int num_bots = 0;
 	for( int i = 0; i < sv_maxclients->integer; i++ ) {
 		if( svs.clients[i].state >= CS_CONNECTED ) {
-			if( svs.clients[i].edict->s.svflags & SVF_FAKECLIENT ) {
-				num_bots++;
-			}
-			else {
-				num_players++;
-			}
+			num_players++;
 		}
 	}
-	int max_players = sv_maxclients->integer - num_bots;
 
-	String< 256 > response( "info\n{}\\\\n\\\\{}\\\\m\\\\{}\\\\u\\\\{}/{}\\\\id\\\\{}",
-		args.tokens[ 1 ],
-		Cvar_String( "sv_hostname" ),
-		sv.mapname,
-		Min2( num_players, 99 ),
-		Min2( max_players, 99 ),
-		Cvar_String( "serverid" )
-	);
+	u8 buf[ 512 ] = { 'i', 'n', 'f', 'o', '\0' }; // TODO: horrible
+	msg_t msg = NewMSGWriter( buf + 5, sizeof( buf ) - 5 );
+	MSG_WriteUint64( &msg, Default( SpanToUnsigned( args.tokens[ 1 ], U64_MAX ), 0_u64 ) );
+	MSG_WriteString( &msg, Cvar_String( "sv_hostname" ) );
+	MSG_WriteString( &msg, sv.mapname );
+	MSG_WriteUint8( &msg, u8( num_players ) );
+	MSG_WriteUint8( &msg, sv_maxclients->integer );
 
-	if( Cvar_String( "sv_password" ) != "" ) {
-		response += "\\\\p\\\\1";
-	}
-
-	response += "\\\\EOT";
-
-	Netchan_OutOfBandPrint( svs.socket, address, "%s", response.c_str() );
-}
-
-static void MasterOrLivesowResponse( const NetAddress & address, const char * command, const Tokenized & args, bool include_players ) {
-	if( sv_showInfoQueries->integer ) {
-		Com_GGPrint( "getstatus {}", address );
-	}
-
-	TempAllocator temp = svs.frame_arena.temp();
-	Netchan_OutOfBandPrint( svs.socket, address, "%s", temp( "{}\n\\challenge\\{}{}", command, args.tokens[ 1 ], SV_LongInfoString( include_players ) ) );
-}
-
-static void SVC_GetStatusResponse( const NetAddress & address, const Tokenized & args ) {
-	MasterOrLivesowResponse( address, "statusResponse", args, true );
-}
-
-static void SVC_MasterServerResponse( const NetAddress & address, const Tokenized & args ) {
-	MasterOrLivesowResponse( address, "infoResponse", args, false );
+	Netchan_OutOfBand( svs.socket, address, msg.data, msg.cursize );
 }
 
 /*
@@ -337,8 +235,6 @@ static constexpr struct {
 	size_t num_args;
 } connectionless_cmds[] = {
 	{ "info", SVC_InfoResponse, 1 },
-	{ "getinfo", SVC_MasterServerResponse, 1 },
-	{ "getstatus", SVC_GetStatusResponse, 1 },
 	{ "getchallenge", SVC_GetChallenge, 0 },
 	{ "connect", SVC_DirectConnect, 4 },
 };

@@ -138,7 +138,7 @@ bool DNS( const char * hostname, NetAddress * address, DNSFamily family ) {
 }
 
 static u64 OpenSocket( AddressFamily family, UDPOrTCP type, NonBlockingBool nonblocking, u16 port, const char * device = NULL ) {
-	u64 handle = OpenOSSocket( family, type, port );
+	u64 handle = OpenOSSocket( family, type );
 	if( handle == 0 ) {
 		return 0;
 	}

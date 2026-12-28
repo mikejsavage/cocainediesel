@@ -116,8 +116,6 @@ static void ExecConfig( const char * path ) {
 		return;
 	}
 
-	int i = 0;
-
 	Span< const char > cursor = config;
 	while( cursor.n > 0 ) {
 		bool eof;
@@ -131,8 +129,6 @@ static void ExecConfig( const char * path ) {
 		if( !eof ) {
 			cursor++;
 		}
-
-		i++;
 	}
 }
 

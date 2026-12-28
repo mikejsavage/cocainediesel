@@ -20,100 +20,42 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "server/server.h"
 #include "qcommon/version.h"
+#include "qcommon/curl.h"
 #include "qcommon/string.h"
 #include "qcommon/time.h"
 
-struct SvMasterServer {
-	NetAddress ipv4, ipv6;
-};
+static CurlRequest ipv4_heartbeat, ipv6_heartbeat;
 
-static SvMasterServer master_servers[ ARRAY_COUNT( MASTER_SERVERS ) ];
+void SV_InitMaster() {
+	svc.nextHeartbeat = Now();
+}
 
-extern Cvar * sv_iplimit;
-
-//==============================================================================
-//
-//MASTER SERVERS MANAGEMENT
-//
-//==============================================================================
-
-static void SV_ResolveMaster() {
-	TracyZoneScoped;
-
-	memset( master_servers, 0, sizeof( master_servers ) );
-
-	if( sv.state > ss_game ) {
-		return;
+static void HeartbeatDone( int http_status, Span< const u8 > response ) {
+	if( http_status != 200 ) {
+		Com_Printf( S_COLOR_YELLOW "Heartbeat request failed (HTTP %d)\n", http_status );
 	}
+}
 
+void SV_Heartbeat() {
 	if( !sv_public->integer ) {
 		return;
 	}
 
-	for( size_t i = 0; i < ARRAY_COUNT( MASTER_SERVERS ); i++ ) {
-		bool ipv4 = DNS( MASTER_SERVERS[ i ], &master_servers[ i ].ipv4, DNSFamily_IPv4 );
-		bool ipv6 = DNS( MASTER_SERVERS[ i ], &master_servers[ i ].ipv6, DNSFamily_IPv6 );
-
-		if( !ipv4 && !ipv6 ) {
-			Com_Printf( "Can't resolve master server: %s\n", MASTER_SERVERS[ i ] );
-			continue;
-		}
-
-		Com_GGPrintNL( "Added new master server #{} at", i );
-
-		if( ipv4 ) {
-			master_servers[ i ].ipv4.port = PORT_MASTER;
-			Com_GGPrintNL( " {}", master_servers[ i ].ipv4 );
-		}
-		if( ipv6 ) {
-			master_servers[ i ].ipv6.port = PORT_MASTER;
-			Com_GGPrintNL( "{}{}", ipv4 ? " and " : " ", master_servers[ i ].ipv6 );
-		}
-		Com_Printf( "\n" );
-	}
-
-	svc.lastMasterResolve = Now();
-}
-
-void SV_InitMaster() {
-	SV_ResolveMaster();
-
-	svc.nextHeartbeat = Now();
-}
-
-void SV_UpdateMaster() {
-	// refresh master server IP addresses periodically
-	if( svc.lastMasterResolve + Days( 1 ) < Now() ) {
-		SV_ResolveMaster();
-	}
-}
-
-void SV_MasterHeartbeat() {
 	Time time = Now();
-
-	if( svc.nextHeartbeat > time ) {
+	if( time < svc.nextHeartbeat ) {
 		return;
 	}
 
 	svc.nextHeartbeat = time + Minutes( 5 );
 
-	if( !sv_public->integer ) {
-		return;
-	}
-
 	if( sv.state > ss_game ) {
 		return;
 	}
 
-	for( const SvMasterServer & master : master_servers ) {
-		// warning: "DarkPlaces" is a protocol name here, not a game name. Do not replace it.
-		if( master.ipv4 != NULL_ADDRESS ) {
-			Netchan_OutOfBandPrint( svs.socket, master.ipv4, "heartbeat DarkPlaces\n" );
-		}
-		if( master.ipv6 != NULL_ADDRESS ) {
-			Netchan_OutOfBandPrint( svs.socket, master.ipv6, "heartbeat DarkPlaces\n" );
-		}
-	}
+	TempAllocator temp = svs.frame_arena.temp();
+	const char * url = temp( "{}/heartbeat?game={x}&version={x}&id={x}&port={}", kMasterServerUrl, 1, APP_PROTOCOL_VERSION, svs.id, u16( sv_port->integer ) );
+	StartDownload( &ipv4_heartbeat, url, HeartbeatDone, CurlRequestFamily_IPv4 );
+	StartDownload( &ipv6_heartbeat, url, HeartbeatDone, CurlRequestFamily_IPv6 );
 }
 
 //============================================================================
@@ -314,30 +256,6 @@ static void SVC_DirectConnect( const NetAddress & address, const Tokenized & arg
 		}
 		if( i == MAX_CHALLENGES ) {
 			Netchan_OutOfBandPrint( svs.socket, address, "reject\n%i\nNo challenge for address\n", DROP_FLAG_AUTORECONNECT );
-			return;
-		}
-	}
-
-	//r1: limit connections from a single IP
-	if( sv_iplimit->integer ) {
-		int previousclients = 0;
-		for( int i = 0; i < sv_maxclients->integer; i++ ) {
-			const client_t * cl = &svs.clients[ i ];
-			if( cl->state == CS_FREE ) {
-				continue;
-			}
-			if( EqualIgnoringPort( address, cl->netchan.remoteAddress ) ) {
-				//r1: zombies are less dangerous
-				if( cl->state == CS_ZOMBIE ) {
-					previousclients++;
-				} else {
-					previousclients += 2;
-				}
-			}
-		}
-
-		if( previousclients >= sv_iplimit->integer * 2 ) {
-			Netchan_OutOfBandPrint( svs.socket, address, "reject\n%i\nToo many connections from your host\n", DROP_FLAG_AUTORECONNECT );
 			return;
 		}
 	}

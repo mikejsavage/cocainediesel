@@ -296,7 +296,7 @@ void SV_Frame( unsigned realmsec, unsigned gamemsec ) {
 		SV_Demo_WriteSnap();
 
 		// send a heartbeat to the master if needed
-		SV_MasterHeartbeat();
+		SV_Heartbeat();
 
 		// clear teleport flags, etc for next frame
 		G_ClearSnap();
@@ -322,12 +322,13 @@ void SV_Init() {
 	CSPRNG( entropy, sizeof( entropy ) );
 	svs.rng = NewRNG( entropy[ 0 ], entropy[ 1 ] );
 
+	CSPRNG( &svs.id, sizeof( svs.id ) );
+
 	TempAllocator temp = svs.frame_arena.temp();
 
 	SV_InitOperatorCommands();
 
 	NewCvar( "protocol", temp.sv( "{}", s32( APP_PROTOCOL_VERSION ) ), CvarFlag_ServerInfo | CvarFlag_ReadOnly );
-	NewCvar( "serverid", temp.sv( "{}", Random64( &svs.rng ) ), CvarFlag_ServerInfo | CvarFlag_ReadOnly );
 
 	sv_port = NewCvar( "sv_port", temp.sv( "{}", PORT_SERVER ), CvarFlag_Archive | CvarFlag_ServerReadOnly );
 	sv_interface = NewCvar( "sv_interface", "", CvarFlag_ServerReadOnly | CvarFlag_LinuxOnly );

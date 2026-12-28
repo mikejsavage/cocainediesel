@@ -123,7 +123,7 @@ PROTOCOL
 ==============================================================
 */
 
-constexpr u16 PORT_MASTER = 27950;
+constexpr Span< const char > kMasterServerUrl = "localhost:27950";
 constexpr u16 PORT_SERVER = 44400;
 
 //=========================================

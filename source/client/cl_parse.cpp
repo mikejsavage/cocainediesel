@@ -21,8 +21,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include <time.h>
 
 #include "client/client.h"
-#include "client/downloads.h"
 #include "qcommon/version.h"
+#include "qcommon/curl.h"
 
 struct DownloadInProgress {
 	Span< char > path;
@@ -60,7 +60,7 @@ bool CL_DownloadFile( Span< const char > filename, DownloadCompleteCallback call
 	TempAllocator temp = cls.frame_arena.temp();
 
 	const char * url = temp( "{}/{}", cls.download_url, filename );
-	StartDownload( url, OnDownloadDone, NULL, 0 );
+	StartDownload( url, OnDownloadDone );
 
 	Com_Printf( "Downloading %s\n", url );
 

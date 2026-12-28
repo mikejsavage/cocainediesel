@@ -11,9 +11,10 @@ import (
 	"net/netip"
 	"strconv"
 	"time"
+	"sync"
 )
 
-const expiry = 5 * time.Minute
+const expiry = 10 * time.Minute
 const maxServers = 4096
 
 type Server struct {
@@ -25,26 +26,11 @@ type Server struct {
 }
 
 var servers map[ uint64 ] Server
-
-func iterateServers( w http.ResponseWriter, r *http.Request, f func( server Server ) ) bool {
-	q := r.URL.Query()
-	game, err1 := strconv.ParseUint( q.Get( "game" ), 10, 8 )
-	version, err2 := strconv.ParseUint( q.Get( "version" ), 10, 32 )
-	if err1 != nil || err2 != nil {
-		http.Error( w, http.StatusText( http.StatusBadRequest ), http.StatusBadRequest )
-		return false
-	}
-
-	for _, server := range servers {
-		if server.GameID == uint8( game ) && server.GameVersion == uint32( version ) {
-			f( server )
-		}
-	}
-
-	return true
-}
+var mutex sync.Mutex
 
 type JsonServer struct {
+	GameID uint8 `json:"game"`
+	GameVersion uint32 `json:"version"`
 	IPv4 string `json:"ipv4,omitempty"`
 	IPv6 string `json:"ipv6,omitempty"`
 }
@@ -57,40 +43,54 @@ func ipToString( ip netip.AddrPort ) string {
 }
 
 func getJson( w http.ResponseWriter, r *http.Request ) {
-	matches := make( []JsonServer, 0 )
-	ok := iterateServers( w, r, func( server Server ) {
-		matches = append( matches, JsonServer {
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	res := make( []JsonServer, 0 )
+	for _, server := range servers {
+		res = append( res, JsonServer {
+			GameID: server.GameID,
+			GameVersion: server.GameVersion,
 			IPv4: ipToString( server.IPv4 ),
 			IPv6: ipToString( server.IPv6 ),
 		} )
-	} )
-
-	if ok {
-		w.Header().Set( "Content-Type", "application/json" )
-		json.NewEncoder( w ).Encode( matches )
 	}
+
+	w.Header().Set( "Content-Type", "application/json" )
+	json.NewEncoder( w ).Encode( res )
 }
 
 func get( w http.ResponseWriter, r *http.Request ) {
-	var b bytes.Buffer
-	ok := iterateServers( w, r, func( server Server ) {
-		b.Write( server.IPv4.Addr().AsSlice() )
-		binary.Write( &b, binary.LittleEndian, server.IPv4.Port() )
-		b.Write( server.IPv6.Addr().AsSlice() )
-		binary.Write( &b, binary.LittleEndian, server.IPv6.Port() )
-	} )
-
-	if ok {
-		w.Header().Set( "Content-Type", "application/octet-stream" )
-		w.Write( b.Bytes() )
+	q := r.URL.Query()
+	game, err1 := strconv.ParseUint( q.Get( "game" ), 16, 8 )
+	version, err2 := strconv.ParseUint( q.Get( "version" ), 16, 32 )
+	if err1 != nil || err2 != nil {
+		http.Error( w, http.StatusText( http.StatusBadRequest ), http.StatusBadRequest )
+		return
 	}
+
+	mutex.Lock()
+	defer mutex.Unlock()
+
+	var b bytes.Buffer
+	for _, server := range servers {
+		if server.GameID == uint8( game ) && server.GameVersion == uint32( version ) {
+			b.Write( server.IPv4.Addr().AsSlice() )
+			binary.Write( &b, binary.LittleEndian, server.IPv4.Port() )
+			b.Write( server.IPv6.Addr().AsSlice() )
+			binary.Write( &b, binary.LittleEndian, server.IPv6.Port() )
+		}
+	}
+
+	w.Header().Set( "Content-Type", "application/octet-stream" )
+	w.Write( b.Bytes() )
 }
 
 func heartbeat( w http.ResponseWriter, r *http.Request ) {
 	q := r.URL.Query()
-	id, err1 := strconv.ParseUint( q.Get( "id" ), 10, 64 )
-	game, err2 := strconv.ParseUint( q.Get( "game" ), 10, 8 )
-	version, err3 := strconv.ParseUint( q.Get( "version" ), 10, 32 )
+	game, err1 := strconv.ParseUint( q.Get( "game" ), 16, 8 )
+	version, err2 := strconv.ParseUint( q.Get( "version" ), 16, 32 )
+	id, err3 := strconv.ParseUint( q.Get( "id" ), 16, 64 )
 	port, err4 := strconv.ParseUint( q.Get( "port" ), 10, 16 )
 	if err1 != nil || err2 != nil || err3 != nil || err4 != nil || port == 0 {
 		http.Error( w, http.StatusText( http.StatusBadRequest ), http.StatusBadRequest )
@@ -106,6 +106,9 @@ func heartbeat( w http.ResponseWriter, r *http.Request ) {
 	if err != nil {
 		log.Fatal( err )
 	}
+
+	mutex.Lock()
+	defer mutex.Unlock()
 
 	server := servers[ id ]
 	server.GameID = uint8( game )

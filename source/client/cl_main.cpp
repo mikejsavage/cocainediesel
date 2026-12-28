@@ -134,7 +134,7 @@ static void CL_CheckForResend() {
 
 	// if the local server is running and we aren't then connect
 	if( cls.state == CA_DISCONNECTED && Com_ServerState() ) {
-		CL_Connect( GetLoopbackAddress( sv_port->integer ) );
+		CL_Connect( { kLoopbackAddress, u16( sv_port->integer ) } );
 	}
 
 	// resend if we haven't gotten a reply yet
@@ -155,7 +155,7 @@ static void CL_CheckForResend() {
 	}
 }
 
-void CL_Connect( const NetAddress & address ) {
+void CL_Connect( const IPAndPort & address ) {
 	CL_Disconnect( NULL );
 
 	cls.serveraddress = address;
@@ -174,28 +174,29 @@ static void CL_Connect_f( const Tokenized & args ) {
 		return;
 	}
 
-	TempAllocator temp = cls.frame_arena.temp();
-
 	Span< const char > arg = StripPrefix( args.tokens[ 1 ], APP_URI_SCHEME );
 
 	const char * at = StrChr( arg, '@' );
 	if( at != NULL ) {
 		Span< const char > password = arg.slice( 0, at - arg.ptr );
-		Cvar_Set( "password", temp.sv( "{}", password ) );
+		Cvar_Set( "password", password );
 		arg += password.n + 1;
 	}
 
 	u16 port;
 	Span< const char > hostname = SplitIntoHostnameAndPort( arg, &port );
 
-	NetAddress address;
-	if( !DNS( temp( "{}", hostname ), &address ) ) {
+	DNSFamily family = DNSFamily_Any;
+	if( !cls.socket.ipv4.exists ) family = DNSFamily_IPv6;
+	if( !cls.socket.ipv6.exists ) family = DNSFamily_IPv4;
+
+	Optional< IP > ip = DNS( hostname, family );
+	if( !ip.exists ) {
 		Com_Printf( "Bad server address\n" );
 		return;
 	}
-	address.port = port == 0 ? PORT_SERVER : port;
 
-	CL_Connect( address );
+	CL_Connect( { ip.value, port == 0 ? PORT_SERVER : port } );
 }
 
 void CL_ClearState() {
@@ -326,7 +327,7 @@ void CL_ServerReconnect_f() {
 }
 
 void CL_Reconnect_f() {
-	if( cls.serveraddress == NULL_ADDRESS ) {
+	if( cls.serveraddress == kNullAddress ) {
 		Com_Printf( "Can't reconnect, never connected\n" );
 		return;
 	}
@@ -340,7 +341,7 @@ void CL_Reconnect_f() {
 *
 * Responses to broadcasts, etc
 */
-static void CL_ConnectionlessPacket( const NetAddress & address, msg_t * msg ) {
+static void CL_ConnectionlessPacket( const IPAndPort & address, msg_t * msg ) {
 	MSG_BeginReading( msg );
 	MSG_ReadInt32( msg ); // skip the -1
 
@@ -480,7 +481,7 @@ static bool CL_ProcessPacket( netchan_t * netchan, msg_t * msg ) {
 
 static bool CL_ReadPackets() {
 	uint8_t data[ MAX_MSGLEN ];
-	NetAddress source;
+	IPAndPort source;
 	size_t bytes_received = UDPReceive( cls.socket, &source, data, sizeof( data ) );
 	if( bytes_received == 0 ) {
 		return true;
@@ -1140,7 +1141,7 @@ void CL_Init() {
 
 	CL_ClearState();
 
-	cls.socket = NewUDPClient( NonBlocking_Yes );
+	cls.socket = NewUDPClient();
 
 	SCR_InitScreen();
 
@@ -1176,7 +1177,7 @@ void CL_Shutdown() {
 	CL_WriteConfiguration();
 
 	CL_Disconnect( NULL );
-	CloseSocket( cls.socket );
+	ShutdownUDPSocket( cls.socket );
 
 	ShutdownDiscord();
 

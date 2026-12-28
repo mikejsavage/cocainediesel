@@ -1,52 +1,81 @@
 #pragma once
 
 #include "qcommon/types.h"
+#include "qcommon/opaque.h"
+
+/*
+ * new design:
+ * struct IP;
+ * struct IPAndPort;
+ *
+ * struct UDPSocket {
+ *     Optional< Opaque< Socket > > ipv4, ipv6;
+ * };
+ *
+ * struct TCPServer {
+ * Optional< Opaque< Socket > > ipv4, ipv6;
+ * };
+ * struct TCPServerClient {
+ * Opaque< Socket > socket;
+ * };
+ */
 
 enum AddressFamily {
 	AddressFamily_IPv4,
 	AddressFamily_IPv6,
 };
 
-struct IPv4 {
-	u8 ip[ 4 ];
-};
+struct IPv4 { u8 ip[ 4 ]; };
+struct IPv6 { u8 ip[ 16 ]; };
 
-struct IPv6 {
-	u8 ip[ 16 ];
-};
-
-struct NetAddress {
+struct IP {
 	AddressFamily family;
 	union {
-		IPv4 ipv4;
-		IPv6 ipv6;
+		IPv4 v4;
+		IPv6 v6;
 	};
+};
+
+struct IPAndPort {
+	IP ip;
 	u16 port;
 };
 
-bool operator==( const NetAddress & a, const NetAddress & b );
-bool operator!=( const NetAddress & a, const NetAddress & b );
-bool EqualIgnoringPort( const NetAddress & a, const NetAddress & b );
-void format( FormatBuffer * fb, const NetAddress & address, const FormatOpts & opts );
+constexpr IPAndPort kNullAddress = { };
 
-enum SocketType {
-	SocketType_UDPClient,
-	SocketType_UDPServer,
-	SocketType_TCPClient,
-	SocketType_TCPServer,
+constexpr IP kBroadcastAddress = {
+	.family = AddressFamily_IPv4,
+	.v4 = { { 255, 255, 255, 255 } },
 };
 
-struct Socket {
-	SocketType type;
-	u64 ipv4, ipv6;
+constexpr IP kLoopbackAddress = {
+	.family = AddressFamily_IPv4,
+	.v4 = { { 127, 0, 0, 1 } },
 };
 
-enum NonBlockingBool : bool {
-	NonBlocking_No = false,
-	NonBlocking_Yes = true,
+bool operator==( const IP & a, const IP & b );
+bool operator!=( const IP & a, const IP & b );
+bool operator==( const IPAndPort & a, const IPAndPort & b );
+bool operator!=( const IPAndPort & a, const IPAndPort & b );
+
+void format( FormatBuffer * fb, const IPAndPort & address, const FormatOpts & opts );
+
+struct Socket;
+template<> inline constexpr size_t OpaqueSize< Socket > = 4;
+template<> inline constexpr bool OpaqueCopyable< Socket > = true;
+
+struct UDPSocket {
+	Optional< Opaque< Socket > > ipv4, ipv6;
 };
 
-constexpr NetAddress NULL_ADDRESS = { };
+struct TCPServer {
+	Optional< Opaque< Socket > > ipv4, ipv6;
+};
+
+struct TCPServerClient {
+	IPAndPort address;
+	Opaque< Socket > socket;
+};
 
 void InitNetworking();
 void ShutdownNetworking();
@@ -58,34 +87,22 @@ enum DNSFamily {
 };
 
 Span< const char > SplitIntoHostnameAndPort( Span< const char > str, u16 * port );
-bool DNS( const char * hostname, NetAddress * address, DNSFamily family = DNSFamily_Any );
+Optional< IP > DNS( Span< const char > hostname, DNSFamily family );
 
-Socket NewUDPClient( NonBlockingBool nonblocking );
-Socket NewUDPServer( const char * interface, u16 port, NonBlockingBool nonblocking );
-Socket NewTCPServer( const char * interface, u16 port, NonBlockingBool nonblocking );
-void CloseSocket( Socket socket );
+UDPSocket NewUDPClient();
+UDPSocket NewUDPServer( const char * interface, u16 port );
+void ShutdownUDPSocket( UDPSocket socket );
+size_t UDPSend( UDPSocket socket, IPAndPort destination, const void * data, size_t n );
+size_t UDPReceive( UDPSocket socket, IPAndPort * source, void * data, size_t n );
 
-size_t UDPSend( Socket socket, NetAddress destination, const void * data, size_t n );
-size_t UDPReceive( Socket socket, NetAddress * source, void * data, size_t n );
+TCPServer NewTCPServer( const char * interface, u16 port );
+void ShutdownTCPServer( TCPServer server );
+Optional< TCPServerClient > TCPAccept( TCPServer server );
+void ShutdownTCPServerClient( TCPServerClient client );
+bool TCPSend( TCPServerClient client, const void * data, size_t n, size_t * sent );
+bool TCPSendFile( TCPServerClient client, FILE * file, size_t offset, size_t n, size_t * sent );
+bool TCPReceive( TCPServerClient client, void * data, size_t n, size_t * received );
 
-bool TCPAccept( Socket server, NonBlockingBool nonblocking, Socket * client, NetAddress * address );
-bool TCPSend( Socket socket, const void * data, size_t n, size_t * sent );
-bool TCPSendFile( Socket socket, FILE * file, size_t offset, size_t n, size_t * sent );
-bool TCPReceive( Socket socket, void * data, size_t n, size_t * received );
-
-NetAddress GetBroadcastAddress( u16 port );
-NetAddress GetLoopbackAddress( u16 port );
-
-enum WaitForSocketWriteableBool : bool {
-	WaitForSocketWriteable_No = false,
-	WaitForSocketWriteable_Yes = true,
-};
-
-struct WaitForSocketResult {
-	bool readable;
-	bool writeable;
-};
-
-void WaitForSockets( TempAllocator * temp, const Socket * sockets, size_t num_sockets,
-	s64 timeout_ms, WaitForSocketWriteableBool wait_for_writeable,
-	WaitForSocketResult * results );
+void WaitForUDPServer( UDPSocket server, u32 timeout_ms );
+void WaitForTCPServer( TempAllocator * temp, Optional< u32 > timeout_ms, TCPServer server, bool * server_ready,
+	const TCPServerClient * clients, const bool * wait_for_read, size_t num_clients, bool * client_ready );

@@ -131,7 +131,7 @@ struct client_t {
 #define MAX_SNAP_ENTITIES 64
 
 struct challenge_t {
-	NetAddress adr;
+	IPAndPort adr;
 	int challenge;
 	int64_t time;
 };
@@ -151,7 +151,7 @@ struct server_static_t {
 
 	RNG rng;
 
-	Socket socket;
+	UDPSocket socket;
 
 	int spawncount; // incremented each server start, used to check late spawns
 
@@ -213,7 +213,7 @@ int SVC_FakeConnect( char * userinfo );
 //
 // sv_oob.c
 //
-void SV_ConnectionlessPacket( const NetAddress & address, msg_t * msg );
+void SV_ConnectionlessPacket( const IPAndPort & address, msg_t * msg );
 void SV_InitMaster();
 void SV_UpdateMaster();
 
@@ -242,7 +242,7 @@ void SV_SendClientMessages();
 // sv_client.c
 //
 void SV_ParseClientMessage( client_t * client, msg_t * msg );
-bool SV_ClientConnect( const NetAddress & address, client_t * client, char * userinfo,
+bool SV_ClientConnect( const IPAndPort & address, client_t * client, char * userinfo,
 	u64 session_id, int challenge, bool fakeClient );
 
 [[gnu::format( printf, 2, 3 )]] void SV_DropClient( client_t * drop, const char * format, ... );

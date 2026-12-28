@@ -110,7 +110,7 @@ static void SV_ReadPackets() {
 	TracyZoneScoped;
 
 	uint8_t data[ MAX_MSGLEN ];
-	NetAddress source;
+	IPAndPort source;
 	size_t bytes_received = UDPReceive( svs.socket, &source, data, sizeof( data ) );
 	if( bytes_received == 0 ) {
 		return;
@@ -215,9 +215,8 @@ static bool SV_RunGameFrame( int msec ) {
 	if( is_dedicated_server && !sentFragments && !refreshSnapshot ) {
 		int sleeptime = Min2( WORLDFRAMETIME - ( accTime + 1 ), sv.nextSnapTime - ( svs.gametime + 1 ) );
 		if( sleeptime > 0 ) {
-			TracyZoneScopedNC( "WaitForSockets", TracyColorWait );
-			TempAllocator temp = svs.frame_arena.temp();
-			WaitForSockets( &temp, &svs.socket, 1, sleeptime, WaitForSocketWriteable_No, NULL );
+			TracyZoneScopedNC( "WaitForUDPServer", TracyColorWait );
+			WaitForUDPServer( svs.socket, sleeptime );
 		}
 	}
 
@@ -326,8 +325,11 @@ void SV_Init() {
 
 	SV_InitOperatorCommands();
 
+	u64 serverid;
+	CSPRNG( &serverid, sizeof( serverid ) );
+
 	NewCvar( "protocol", temp.sv( "{}", s32( APP_PROTOCOL_VERSION ) ), CvarFlag_ServerInfo | CvarFlag_ReadOnly );
-	NewCvar( "serverid", temp.sv( "{}", Random64( &svs.rng ) ), CvarFlag_ServerInfo | CvarFlag_ReadOnly );
+	NewCvar( "serverid", temp.sv( "{}", serverid ), CvarFlag_ServerInfo | CvarFlag_ReadOnly );
 
 	sv_port = NewCvar( "sv_port", temp.sv( "{}", PORT_SERVER ), CvarFlag_Archive | CvarFlag_ServerReadOnly );
 	sv_interface = NewCvar( "sv_interface", "", CvarFlag_ServerReadOnly | CvarFlag_LinuxOnly );

@@ -8,30 +8,30 @@
 #include "qcommon/platform/unix_net_headers.h"
 #endif
 
-static NetAddress SockaddrToNetAddress( const sockaddr_storage * sockaddr ) {
-	NetAddress address = { };
+static IPAndPort SockaddrToCD( const sockaddr_storage * sockaddr ) {
+	IPAndPort address = { };
 	if( sockaddr->ss_family == AF_INET ) {
 		const sockaddr_in * ipv4 = ( const sockaddr_in * ) sockaddr;
-		address.family = AddressFamily_IPv4;
+		address.ip.family = AddressFamily_IPv4;
 		address.port = ntohs( ipv4->sin_port );
-		memcpy( &address.ipv4, &ipv4->sin_addr.s_addr, sizeof( address.ipv4 ) );
+		memcpy( &address.ip.v4, &ipv4->sin_addr.s_addr, sizeof( address.ip.v4 ) );
 	}
 	else {
 		const sockaddr_in6 * ipv6 = ( const sockaddr_in6 * ) sockaddr;
-		address.family = AddressFamily_IPv6;
+		address.ip.family = AddressFamily_IPv6;
 		address.port = ntohs( ipv6->sin6_port );
-		memcpy( &address.ipv6, &ipv6->sin6_addr.s6_addr, sizeof( address.ipv6 ) );
+		memcpy( &address.ip.v6, &ipv6->sin6_addr.s6_addr, sizeof( address.ip.v6 ) );
 	}
 	return address;
 }
 
-static sockaddr_storage NetAddressToSockaddr( NetAddress address, socklen_t * size ) {
+static sockaddr_storage CDToSockaddr( IPAndPort address, socklen_t * size ) {
 	sockaddr_storage sockaddr = { };
-	if( address.family == AddressFamily_IPv4 ) {
+	if( address.ip.family == AddressFamily_IPv4 ) {
 		sockaddr_in & ipv4 = ( sockaddr_in & ) sockaddr;
 		sockaddr.ss_family = AF_INET;
 		ipv4.sin_port = htons( address.port );
-		memcpy( &ipv4.sin_addr.s_addr, &address.ipv4, sizeof( address.ipv4 ) );
+		memcpy( &ipv4.sin_addr.s_addr, &address.ip.v4, sizeof( address.ip.v4 ) );
 		if( size != NULL ) {
 			*size = sizeof( ipv4 );
 		}
@@ -40,7 +40,7 @@ static sockaddr_storage NetAddressToSockaddr( NetAddress address, socklen_t * si
 		sockaddr_in6 & ipv6 = ( sockaddr_in6 & ) sockaddr;
 		sockaddr.ss_family = AF_INET6;
 		ipv6.sin6_port = htons( address.port );
-		memcpy( &ipv6.sin6_addr.s6_addr, &address.ipv6, sizeof( address.ipv6 ) );
+		memcpy( &ipv6.sin6_addr.s6_addr, &address.ip.v6, sizeof( address.ip.v6 ) );
 		if( size != NULL ) {
 			*size = sizeof( ipv6 );
 		}
@@ -56,37 +56,37 @@ static bool operator==( const IPv6 & a, const IPv6 & b ) {
 	return memcmp( &a, &b, sizeof( a ) ) == 0;
 }
 
-bool operator==( const NetAddress & a, const NetAddress & b ) {
-	if( a.family != b.family || a.port != b.port )
+bool operator==( const IP & a, const IP & b ) {
+	if( a.family != b.family )
 		return false;
-	return a.family == AddressFamily_IPv4 ? a.ipv4 == b.ipv4 : a.ipv6 == b.ipv6;
+	return a.family == AddressFamily_IPv4 ? a.v4 == b.v4 : a.v6 == b.v6;
 }
 
-bool operator!=( const NetAddress & a, const NetAddress & b ) {
+bool operator!=( const IP & a, const IP & b ) {
 	return !( a == b );
 }
 
-bool EqualIgnoringPort( const NetAddress & a, const NetAddress & b ) {
-	if( a.family != b.family )
-		return false;
-	return a.family == AddressFamily_IPv4 ? a.ipv4 == b.ipv4 : a.ipv6 == b.ipv6;
+bool operator==( const IPAndPort & a, const IPAndPort & b ) {
+	return a.ip == b.ip && a.port == b.port;
 }
 
-void format( FormatBuffer * fb, const NetAddress & address, const FormatOpts & opts ) {
-	sockaddr_storage sockaddr = NetAddressToSockaddr( address, NULL );
+bool operator!=( const IPAndPort & a, const IPAndPort & b ) {
+	return !( a == b );
+}
+
+void format( FormatBuffer * fb, const IPAndPort & address, const FormatOpts & opts ) {
+	sockaddr_storage sockaddr = CDToSockaddr( address, NULL );
+
 	char ntop[ INET6_ADDRSTRLEN ];
-
-	const void * src = ( const void * ) &( ( const sockaddr_in * ) &sockaddr )->sin_addr;
-	if( address.family == AddressFamily_IPv6 ) {
-		src = ( const void * ) &( ( const sockaddr_in6 * ) &sockaddr )->sin6_addr;
-	}
-	inet_ntop( sockaddr.ss_family, src, ntop, sizeof( ntop ) );
-
 	char buf[ 64 ];
-	if( address.family == AddressFamily_IPv4 ) {
+	if( address.ip.family == AddressFamily_IPv4 ) {
+		const in_addr * src = &( ( const sockaddr_in * ) &sockaddr )->sin_addr;
+		inet_ntop( sockaddr.ss_family, src, ntop, sizeof( ntop ) );
 		ggformat( buf, sizeof( buf ), "{}:{}", ntop, address.port );
 	}
 	else {
+		const in6_addr * src = &( ( const sockaddr_in6 * ) &sockaddr )->sin6_addr;
+		inet_ntop( sockaddr.ss_family, src, ntop, sizeof( ntop ) );
 		ggformat( buf, sizeof( buf ), "[{}]:{}", ntop, address.port );
 	}
 
@@ -115,7 +115,7 @@ Span< const char > SplitIntoHostnameAndPort( Span< const char > str, u16 * port 
 	return str.slice( 0, last_colon - str.ptr );
 }
 
-bool DNS( const char * hostname, NetAddress * address, DNSFamily family ) {
+Optional< IP > DNS( Span< const char > hostname, DNSFamily family ) {
 	struct addrinfo hints = { };
 	hints.ai_flags = AI_ADDRCONFIG;
 	switch( family ) {
@@ -124,57 +124,60 @@ bool DNS( const char * hostname, NetAddress * address, DNSFamily family ) {
 		case DNSFamily_IPv6: hints.ai_family = AF_INET6; break;
 	}
 
+	char c_hostname[ 1024 ];
+	Assert( hostname.n < sizeof( c_hostname ) );
+	ggformat( c_hostname, sizeof( c_hostname ), "{}", hostname );
+
 	struct addrinfo * addresses;
-	int err = getaddrinfo( hostname, "1", &hints, &addresses );
+	int err = getaddrinfo( c_hostname, "1", &hints, &addresses );
 	if( err != 0 ) {
-		return false;
+		return NONE;
 	}
 
 	sockaddr_storage storage = { };
 	memcpy( &storage, addresses->ai_addr, addresses->ai_addrlen );
-	*address = SockaddrToNetAddress( &storage );
 	freeaddrinfo( addresses );
-	return true;
+	return SockaddrToCD( &storage ).ip;
 }
 
-static u64 OpenSocket( AddressFamily family, UDPOrTCP type, NonBlockingBool nonblocking, u16 port, const char * device = NULL ) {
-	u64 handle = OpenOSSocket( family, type, port );
-	if( handle == 0 ) {
-		return 0;
+static Optional< Opaque< Socket > > OpenSocket( AddressFamily family, UDPOrTCP type, u16 port, const char * device = NULL ) {
+	Optional< Opaque< Socket > > socket = OpenOSSocket( family, type, port );
+	if( !socket.exists ) {
+		return NONE;
 	}
 
-	if( nonblocking ) {
-		OSSocketMakeNonblocking( handle );
-	}
+	OSSocketMakeNonblocking( socket.value );
 
 	if( type == UDPOrTCP_UDP ) {
-		OSSocketSetSockOptOne( handle, SOL_SOCKET, SO_BROADCAST );
+		OSSocketSetSockOptOne( socket.value, SOL_SOCKET, SO_BROADCAST );
 	}
 	else {
-		OSSocketSetSockOptOne( handle, IPPROTO_TCP, TCP_NODELAY );
+		OSSocketSetSockOptOne( socket.value, IPPROTO_TCP, TCP_NODELAY );
 	}
 
 	if( family == AddressFamily_IPv6 ) {
-		OSSocketSetSockOptOne( handle, IPPROTO_IPV6, IPV6_V6ONLY );
+		OSSocketSetSockOptOne( socket.value, IPPROTO_IPV6, IPV6_V6ONLY );
 	}
 
 	if( port != 0 ) {
-		OSSocketSetSockOptOne( handle, SOL_SOCKET, SO_REUSEADDR );
+		OSSocketSetSockOptOne( socket.value, SOL_SOCKET, SO_REUSEADDR );
 	}
 
-	sockaddr_in address4;
-	address4.sin_family = AF_INET;
-	address4.sin_port = htons( port );
-	address4.sin_addr.s_addr = htonl( INADDR_ANY );
+	sockaddr_in address4 = {
+		.sin_family = AF_INET,
+		.sin_port = htons( port ),
+		.sin_addr = { .s_addr = htonl( INADDR_ANY ) },
+	};
 
-	sockaddr_in6 address6;
-	address6.sin6_family = AF_INET6;
-	address6.sin6_port = htons( port );
-	address6.sin6_addr = in6addr_any;
+	sockaddr_in6 address6 = {
+		.sin6_family = AF_INET6,
+		.sin6_port = htons( port ),
+		.sin6_addr = in6addr_any,
+	};
 
 #if PLATFORM_LINUX
 	if( device != NULL && !StrEqual( device, "" ) ) {
-		if( !OSSocketBindToInterface( handle, device ) ) {
+		if( !OSSocketBindToInterface( socket.value, device ) ) {
 			Fatal( "sv_interface: %s isn't a valid interface name to bind to", device );
 		}
 	}
@@ -183,89 +186,76 @@ static u64 OpenSocket( AddressFamily family, UDPOrTCP type, NonBlockingBool nonb
 	const sockaddr * address = family == AddressFamily_IPv4 ? ( const sockaddr * ) &address4 : ( const sockaddr * ) &address6;
 	int address_size = family == AddressFamily_IPv4 ? sizeof( address4 ) : sizeof( address6 );
 
-	if( !BindOSSocket( handle, address, address_size ) ) {
-		CloseOSSocket( handle );
+	if( !BindOSSocket( socket.value, address, address_size ) ) {
+		CloseOSSocket( socket.value );
+		return NONE;
+	}
+
+	return socket.value;
+}
+
+UDPSocket NewUDPClient() {
+	Optional< Opaque< Socket > > ipv4 = OpenSocket( AddressFamily_IPv4, UDPOrTCP_UDP, 0 );
+	Optional< Opaque< Socket > > ipv6 = OpenSocket( AddressFamily_IPv6, UDPOrTCP_UDP, 0 );
+
+	if( !ipv4.exists && !ipv6.exists ) {
+		Fatal( "Can't open either of an IPv4 or IPv6 UDP client" );
+	}
+
+	return { ipv4, ipv6 };
+}
+
+UDPSocket NewUDPServer( const char * device, u16 port ) {
+	Optional< Opaque< Socket > > ipv4 = OpenSocket( AddressFamily_IPv4, UDPOrTCP_UDP, port, device );
+	Optional< Opaque< Socket > > ipv6 = OpenSocket( AddressFamily_IPv6, UDPOrTCP_UDP, port, device );
+
+	if( !ipv4.exists && !ipv6.exists ) {
+		Fatal( "Can't open either of an IPv4 or IPv6 UDP server" );
+	}
+
+	return { ipv4, ipv6 };
+}
+
+void ShutdownUDPSocket( UDPSocket socket ) {
+	if( socket.ipv4.exists ) CloseOSSocket( socket.ipv4.value );
+	if( socket.ipv6.exists ) CloseOSSocket( socket.ipv6.value );
+}
+
+size_t UDPSend( UDPSocket udp, IPAndPort destination, const void * data, size_t n ) {
+	if( destination == kNullAddress ) {
 		return 0;
 	}
 
-	return handle;
-}
-
-Socket NewUDPClient( NonBlockingBool nonblocking ) {
-	Socket socket = { };
-	socket.type = SocketType_UDPClient;
-	socket.ipv4 = OpenSocket( AddressFamily_IPv4, UDPOrTCP_UDP, nonblocking, 0 );
-	socket.ipv6 = OpenSocket( AddressFamily_IPv6, UDPOrTCP_UDP, nonblocking, 0 );
-	return socket;
-}
-
-Socket NewUDPServer( const char * device, u16 port, NonBlockingBool nonblocking ) {
-	Socket socket = { };
-	socket.type = SocketType_UDPServer;
-	socket.ipv4 = OpenSocket( AddressFamily_IPv4, UDPOrTCP_UDP, nonblocking, port, device );
-	socket.ipv6 = OpenSocket( AddressFamily_IPv6, UDPOrTCP_UDP, nonblocking, port, device );
-	return socket;
-}
-
-Socket NewTCPServer( const char * device, u16 port, NonBlockingBool nonblocking ) {
-	Socket socket = { };
-	socket.type = SocketType_TCPServer;
-	socket.ipv4 = OpenSocket( AddressFamily_IPv4, UDPOrTCP_TCP, nonblocking, port, device );
-	OSSocketListen( socket.ipv4 );
-	socket.ipv6 = OpenSocket( AddressFamily_IPv6, UDPOrTCP_TCP, nonblocking, port, device );
-	OSSocketListen( socket.ipv6 );
-	return socket;
-}
-
-void CloseSocket( Socket socket ) {
-	if( socket.ipv4 != 0 ) {
-		CloseOSSocket( socket.ipv4 );
-	}
-	if( socket.ipv6 != 0 ) {
-		CloseOSSocket( socket.ipv6 );
-	}
-}
-
-size_t UDPSend( Socket socket, NetAddress destination, const void * data, size_t n ) {
-	Assert( socket.type == SocketType_UDPClient || socket.type == SocketType_UDPServer );
-
-	if( destination == NULL_ADDRESS ) {
-		return 0;
-	}
-
-	u64 handle = destination.family == AddressFamily_IPv4 ? socket.ipv4 : socket.ipv6;
-	if( handle == 0 ) {
+	Optional< Opaque< Socket > > socket = destination.ip.family == AddressFamily_IPv4 ? udp.ipv4 : udp.ipv6;
+	if( !socket.exists ) {
 		return 0;
 	}
 
 	socklen_t sockaddr_size;
-	sockaddr_storage sockaddr = NetAddressToSockaddr( destination, &sockaddr_size );
+	sockaddr_storage sockaddr = CDToSockaddr( destination, &sockaddr_size );
 
 	size_t sent;
-	OSSocketSend( handle, data, n, &sockaddr, sockaddr_size, &sent );
+	OSSocketSend( socket.value, data, n, &sockaddr, sockaddr_size, &sent );
 	return sent;
 }
 
-size_t UDPReceive( Socket socket, NetAddress * source, void * data, size_t n ) {
-	Assert( socket.type == SocketType_UDPClient || socket.type == SocketType_UDPServer );
-
-	if( socket.ipv4 != 0 ) {
+size_t UDPReceive( UDPSocket socket, IPAndPort * source, void * data, size_t n ) {
+	if( socket.ipv4.exists ) {
 		sockaddr_storage sockaddr;
 		size_t received;
-		OSSocketReceive( socket.ipv4, data, n, &sockaddr, &received );
-		if( received > 100000 ) Breakpoint();
+		OSSocketReceive( socket.ipv4.value, data, n, &sockaddr, &received );
 		if( received > 0 ) {
-			*source = SockaddrToNetAddress( &sockaddr );
+			*source = SockaddrToCD( &sockaddr );
 			return received;
 		}
 	}
 
-	if( socket.ipv6 != 0 ) {
+	if( socket.ipv6.exists ) {
 		sockaddr_storage sockaddr;
 		size_t received;
-		OSSocketReceive( socket.ipv6, data, n, &sockaddr, &received );
+		OSSocketReceive( socket.ipv6.value, data, n, &sockaddr, &received );
 		if( received > 0 ) {
-			*source = SockaddrToNetAddress( &sockaddr );
+			*source = SockaddrToCD( &sockaddr );
 			return received;
 		}
 	}
@@ -273,84 +263,51 @@ size_t UDPReceive( Socket socket, NetAddress * source, void * data, size_t n ) {
 	return 0;
 }
 
-bool TCPAccept( Socket server, NonBlockingBool nonblocking, Socket * client, NetAddress * address ) {
-	Assert( server.type == SocketType_TCPServer );
+TCPServer NewTCPServer( const char * device, u16 port ) {
+	Optional< Opaque< Socket > > ipv4 = OpenSocket( AddressFamily_IPv4, UDPOrTCP_TCP, port, device );
+	Optional< Opaque< Socket > > ipv6 = OpenSocket( AddressFamily_IPv6, UDPOrTCP_TCP, port, device );
 
-	if( server.ipv4 != 0 ) {
-		sockaddr_storage sockaddr;
-		u64 accepted = OSSocketAccept( server.ipv4, &sockaddr );
-		if( accepted != 0 ) {
-			if( nonblocking ) {
-				OSSocketMakeNonblocking( accepted );
-			}
-
-			*client = { };
-			client->type = SocketType_TCPClient;
-			client->ipv4 = accepted;
-
-			*address = SockaddrToNetAddress( &sockaddr );
-
-			return true;
-		}
+	if( !ipv4.exists && !ipv6.exists ) {
+		Fatal( "Can't open either of an IPv4 or IPv6 TCP server" );
 	}
 
-	if( server.ipv6 != 0 ) {
-		sockaddr_storage sockaddr;
-		u64 accepted = OSSocketAccept( server.ipv6, &sockaddr );
-		if( accepted != 0 ) {
-			if( nonblocking ) {
-				OSSocketMakeNonblocking( accepted );
-			}
+	if( ipv4.exists ) OSSocketListen( ipv4.value );
+	if( ipv6.exists ) OSSocketListen( ipv6.value );
 
-			*client = { };
-			client->type = SocketType_TCPClient;
-			client->ipv6 = accepted;
-
-			*address = SockaddrToNetAddress( &sockaddr );
-
-			return true;
-		}
-	}
-
-	return false;
+	return { ipv4, ipv6 };
 }
 
-bool TCPSend( Socket socket, const void * data, size_t n, size_t * sent ) {
-	Assert( socket.type == SocketType_TCPClient );
-
-	u64 handle = socket.ipv4 == 0 ? socket.ipv6 : socket.ipv4;
-	Assert( handle != 0 );
-
-	return OSSocketSend( handle, data, n, NULL, 0, sent );
+void ShutdownTCPServer( TCPServer server ) {
+	if( server.ipv4.exists ) CloseOSSocket( server.ipv4.value );
+	if( server.ipv6.exists ) CloseOSSocket( server.ipv6.value );
 }
 
-bool TCPReceive( Socket socket, void * data, size_t n, size_t * received ) {
-	Assert( socket.type == SocketType_TCPClient );
+static Optional< TCPServerClient > Accept( Optional< Opaque< Socket > > socket ) {
+	if( !socket.exists )
+		return NONE;
 
-	u64 handle = socket.ipv4 == 0 ? socket.ipv6 : socket.ipv4;
-	Assert( handle != 0 );
+	sockaddr_storage sockaddr;
+	Optional< Opaque< Socket > > accepted = OSSocketAccept( socket.value, &sockaddr );
+	if( !accepted.exists )
+		return NONE;
 
-	return OSSocketReceive( handle, data, n, NULL, received );
+	OSSocketMakeNonblocking( accepted.value );
+	return TCPServerClient { SockaddrToCD( &sockaddr ), accepted.value };
 }
 
-NetAddress GetBroadcastAddress( u16 port ) {
-	NetAddress address = { };
-	address.family = AddressFamily_IPv4;
-	address.port = port;
-
-	u32 broadcast = htonl( INADDR_BROADCAST );
-	memcpy( address.ipv4.ip, &broadcast, sizeof( address.ipv4.ip ) );
-
-	return address;
+void ShutdownTCPServerClient( TCPServerClient client ) {
+	CloseOSSocket( client.socket );
 }
 
-NetAddress GetLoopbackAddress( u16 port ) {
-	NetAddress address = { };
-	address.family = AddressFamily_IPv4;
-	address.port = port;
-	address.ipv4.ip[ 0 ] = 127;
-	address.ipv4.ip[ 1 ] = 0;
-	address.ipv4.ip[ 2 ] = 0;
-	address.ipv4.ip[ 3 ] = 1;
-	return address;
+Optional< TCPServerClient > TCPAccept( TCPServer server ) {
+	Optional< TCPServerClient > ipv4 = Accept( server.ipv4 );
+	return ipv4.exists ? ipv4 : Accept( server.ipv6 );
+}
+
+bool TCPSend( TCPServerClient client, const void * data, size_t n, size_t * sent ) {
+	return OSSocketSend( client.socket, data, n, NULL, 0, sent );
+}
+
+bool TCPReceive( TCPServerClient client, void * data, size_t n, size_t * received ) {
+	return OSSocketReceive( client.socket, data, n, NULL, received );
 }

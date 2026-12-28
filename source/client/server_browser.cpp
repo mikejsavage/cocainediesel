@@ -12,7 +12,7 @@
 #include <inttypes.h>
 
 struct MasterServer {
-	NetAddress address;
+	IPAndPort address;
 	Opaque< Thread > resolver_thread;
 	bool query_next_frame;
 };
@@ -50,24 +50,21 @@ static void GetMasterServerAddress( void * data ) {
 
 	size_t idx = size_t( uintptr_t( data ) );
 
-	NetAddress address = NULL_ADDRESS;
-	bool ok = DNS( MASTER_SERVERS[ idx ], &address );
-	if( !ok ) {
-		Com_Printf( "Failed to resolve master server address: %s\n", MASTER_SERVERS[ idx ] );
-	}
-	else {
-		address.port = PORT_MASTER;
+	Optional< IP > ip = DNS( MASTER_SERVERS[ idx ], DNSFamily_Any );
+	if( !ip.exists ) {
+		Com_GGPrint( "Failed to resolve master server address: {}", MASTER_SERVERS[ idx ] );
+		return;
 	}
 
-	DoUnderLock( &locked_master_servers, [ idx, address ]( MasterServers * master_servers ) {
-		master_servers->servers[ idx ].address = address;
+	DoUnderLock( &locked_master_servers, [ idx, ip ]( MasterServers * master_servers ) {
+		master_servers->servers[ idx ].address = { ip.value, PORT_MASTER };
 		master_servers->servers[ idx ].query_next_frame = true;
 		master_servers->num_dns_queries_in_flight--;
 	} );
 }
 
 static void QueryMasterServer( MasterServer * master ) {
-	const char * command = master->address.family == AddressFamily_IPv4 ? "getservers" : "getserversExt";
+	const char * command = master->address.ip.family == AddressFamily_IPv4 ? "getservers" : "getserversExt";
 
 	TempAllocator temp = cls.frame_arena.temp();
 	const char * query = temp( "{} {} {} full empty", command, APPLICATION_NOSPACES, s32( APP_PROTOCOL_VERSION ) );
@@ -94,7 +91,7 @@ void RefreshServerBrowser() {
 		TempAllocator temp = cls.frame_arena.temp();
 		const char * query = temp( "info {}", cls.monotonicTime.flicks );
 
-		NetAddress broadcast = GetBroadcastAddress( PORT_SERVER );
+		IPAndPort broadcast = { kBroadcastAddress, PORT_SERVER };
 		Netchan_OutOfBandPrint( cls.socket, broadcast, "%s", query );
 	}
 
@@ -106,7 +103,7 @@ void RefreshServerBrowser() {
 
 		if( master_servers->num_dns_queries_in_flight == 0 ) {
 			for( size_t i = 0; i < ARRAY_COUNT( MASTER_SERVERS ); i++ ) {
-				if( master_servers->servers[ i ].address == NULL_ADDRESS ) {
+				if( master_servers->servers[ i ].address == kNullAddress ) {
 					master_servers->servers[ i ].resolver_thread = NewThread( GetMasterServerAddress, ( void * ) uintptr_t( i ) );
 				}
 			}
@@ -125,17 +122,17 @@ void ParseMasterServerResponse( msg_t * msg, bool allow_ipv6 ) {
 	MSG_ReadInt32( msg ); // skip the -1
 	MSG_SkipData( msg, strlen( allow_ipv6 ? "getserversExtResponse" : "getServersResponse" ) );
 
-	DynamicArray< NetAddress > game_servers_to_query( &temp );
+	DynamicArray< IPAndPort > game_servers_to_query( &temp );
 
 	bool ok = false;
 
 	while( true ) {
 		char separator = MSG_ReadInt8( msg );
-		NetAddress address = NULL_ADDRESS;
+		IP ip = { };
 
 		if( separator == '\\' ) {
-			address.family = AddressFamily_IPv4;
-			MSG_ReadData( msg, &address.ipv4, sizeof( address.ipv4 ) );
+			ip.family = AddressFamily_IPv4;
+			MSG_ReadData( msg, &ip.v4, sizeof( ip.v4 ) );
 		}
 		else if( separator == '/' ) {
 			if( !allow_ipv6 ) {
@@ -143,17 +140,16 @@ void ParseMasterServerResponse( msg_t * msg, bool allow_ipv6 ) {
 				break;
 			}
 
-			address.family = AddressFamily_IPv6;
-			MSG_ReadData( msg, &address.ipv6, sizeof( address.ipv6 ) );
+			ip.family = AddressFamily_IPv6;
+			MSG_ReadData( msg, &ip.v6, sizeof( ip.v6 ) );
 		}
 		else {
 			Com_Printf( "Bad separator in master server response\n" );
 			break;
 		}
 
-		address.port = Bswap( MSG_ReadUint16( msg ) );
-
-		if( address.port == 0 && msg->readcount == msg->cursize ) {
+		u16 port = Bswap( MSG_ReadUint16( msg ) );
+		if( port == 0 && msg->readcount == msg->cursize ) {
 			ok = true;
 			break;
 		}
@@ -163,19 +159,19 @@ void ParseMasterServerResponse( msg_t * msg, bool allow_ipv6 ) {
 			break;
 		}
 
-		game_servers_to_query.add( address );
+		game_servers_to_query.add( { ip, port } );
 	}
 
 	if( !ok ) {
 		return;
 	}
 
-	nanosort( game_servers_to_query.begin(), game_servers_to_query.end(), []( const NetAddress & a, const NetAddress & b ) {
-		if( a.family != b.family )
-			return a.family < b.family;
+	nanosort( game_servers_to_query.begin(), game_servers_to_query.end(), []( const IPAndPort & a, const IPAndPort & b ) {
+		if( a.ip.family != b.ip.family )
+			return a.ip.family < b.ip.family;
 		if( a.port != b.port )
 			return a.port < b.port;
-		int cmp = a.family == AddressFamily_IPv4 ? memcmp( a.ipv4.ip, b.ipv4.ip, sizeof( a.ipv4.ip ) ) : memcmp( a.ipv6.ip, b.ipv6.ip, sizeof( a.ipv6.ip ) );
+		int cmp = a.ip.family == AddressFamily_IPv4 ? memcmp( a.ip.v4.ip, b.ip.v4.ip, sizeof( a.ip.v4.ip ) ) : memcmp( a.ip.v6.ip, b.ip.v6.ip, sizeof( a.ip.v6.ip ) );
 		return cmp < 0;
 	} );
 
@@ -187,7 +183,7 @@ void ParseMasterServerResponse( msg_t * msg, bool allow_ipv6 ) {
 	}
 }
 
-void ParseGameServerResponse( msg_t * msg, const NetAddress & address ) {
+void ParseGameServerResponse( msg_t * msg, const IPAndPort & address ) {
 	// parse the response
 	Time timestamp;
 	char name[ 128 ];

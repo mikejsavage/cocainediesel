@@ -11,11 +11,7 @@
 
 #include <atomic>
 
-static constexpr Time REQUEST_TIMEOUT = Seconds( 10 );
-static constexpr Time RESPONSE_INACTIVITY_TIMEOUT = Seconds( 15 );
-
-// server checks for shutdown this frequently so don't make it too big
-static constexpr s64 HTTP_SERVER_SLEEP_TIME = 50;
+static constexpr Time kTimeout = Seconds( 15 );
 
 enum HTTPResponseCode {
 	HTTPResponseCode_Ok = 200,
@@ -37,8 +33,7 @@ struct HTTPConnection {
 	bool should_close;
 	bool received_request;
 
-	Socket socket;
-	NetAddress address;
+	TCPServerClient socket;
 
 	Time last_activity;
 
@@ -50,28 +45,31 @@ struct HTTPConnection {
 
 static std::atomic< bool > web_server_running = false;
 
-static HTTPConnection connections[ 32 ];
+static Optional< HTTPConnection > connections[ 32 ];
 
 static ArenaAllocator web_server_arena;
-static Socket web_server_socket;
+static TCPServer web_server_socket;
 static Opaque< Thread > web_server_thread;
 
 static HTTPConnection * TryAllocConnection() {
-	for( HTTPConnection & con : connections ) {
-		if( con.address == NULL_ADDRESS ) {
-			return &con;
+	for( Optional< HTTPConnection > & con : connections ) {
+		if( !con.exists ) {
+			con.exists = true;
+			return &con.value;
 		}
 	}
 
 	return NULL;
 }
 
-static void FreeConnection( HTTPConnection * con ) {
+static void FreeConnection( Optional< HTTPConnection > & con ) {
+	Assert( con.exists );
+
 	if( con->response.file != NULL ) {
 		fclose( con->response.file );
 	}
 
-	*con = { };
+	con = NONE;
 }
 
 static const char * ResponseCodeMessage( HTTPResponseCode code ) {
@@ -137,7 +135,7 @@ static void MakeResponse( HTTPConnection * con, Span< const char > method, Span<
 
 	HTTPResponse * response = &con->response;
 	if( response->file != NULL ) {
-		Com_GGPrint( "HTTP serving file '{}' to {}", path, con->address );
+		Com_GGPrint( "HTTP serving file '{}' to {}", path, con->socket.address );
 	}
 
 	response->headers.clear();
@@ -213,7 +211,7 @@ static void ReceiveRequest( HTTPConnection * con ) {
 	}
 }
 
-static bool SendFileChunk( Socket socket, FILE * f, size_t offset, size_t * sent ) {
+static bool SendFileChunk( TCPServerClient socket, FILE * f, size_t offset, size_t * sent ) {
 	Seek( f, offset );
 
 	char buf[ 8192 ];
@@ -279,92 +277,91 @@ static void SendResponse( HTTPConnection * con, Time now ) {
 	}
 }
 
-static bool IPConnectionLimitReached( const NetAddress & address ) {
-	constexpr int max_connections_per_ip = 3;
-
-	int n = 0;
-	for( const HTTPConnection & con : connections ) {
-		if( con.address != NULL_ADDRESS && address == con.address ) {
-			n++;
-			if( n >= max_connections_per_ip ) {
-				return true;
-			}
-		}
-	}
-
-	return false;
-}
-
 static void AcceptIncomingConnections( Time now ) {
-	Socket client;
-	NetAddress address;
-	while( TCPAccept( web_server_socket, NonBlocking_Yes, &client, &address ) ) {
-		if( IPConnectionLimitReached( address ) ) {
-			CloseSocket( client );
-			continue;
-		}
+	while( true ) {
+		Optional< TCPServerClient > client = TCPAccept( web_server_socket );
+		if( !client.exists )
+			break;
 
 		HTTPConnection * con = TryAllocConnection();
 		if( con == NULL ) {
-			CloseSocket( client );
+			ShutdownTCPServerClient( client.value );
 			break;
 		}
 
-		con->socket = client;
-		con->address = address;
-		con->last_activity = now;
+		*con = {
+			.socket = client.value,
+			.last_activity = now,
+		};
 	}
 }
 
 static void WebServerFrame() {
 	TracyZoneScoped;
 
-	Socket sockets[ ARRAY_COUNT( connections ) + 1 ];
-	HTTPConnection * socket_to_connection[ ARRAY_COUNT( sockets ) ];
+	TCPServerClient clients[ ARRAY_COUNT( connections ) ];
+	bool wait_for_read[ ARRAY_COUNT( connections ) ];
+	HTTPConnection * socket_to_connection[ ARRAY_COUNT( connections ) ];
 	size_t n = 0;
-
-	sockets[ n ] = web_server_socket;
-	n++;
-
-	for( HTTPConnection & con : connections ) {
-		if( con.address != NULL_ADDRESS ) {
-			sockets[ n ] = con.socket;
-			socket_to_connection[ n ] = &con;
+	for( Optional< HTTPConnection > & con : connections ) {
+		if( con.exists ) {
+			clients[ n ] = con->socket;
+			wait_for_read[ n ] = !con->received_request;
+			socket_to_connection[ n ] = &con.value;
 			n++;
 		}
 	}
 
 	TempAllocator temp = web_server_arena.temp();
-	WaitForSocketResult results[ ARRAY_COUNT( sockets ) ];
-	WaitForSockets( &temp, sockets, n, HTTP_SERVER_SLEEP_TIME, WaitForSocketWriteable_Yes, results );
+
+	Time time_before_wait = Now();
+	Optional< Time > shortest_timeout = NONE;
+	for( Optional< HTTPConnection > & con : connections ) {
+		if( con.exists ) {
+			Time timeout = kTimeout - Min2( kTimeout, time_before_wait - con->last_activity );
+			if( timeout < Default( shortest_timeout, kTimeout ) ) {
+				shortest_timeout = timeout;
+			}
+		}
+	}
+
+	Optional< u32 > timeout_ms = NONE;
+	if( shortest_timeout.exists ) {
+		timeout_ms = shortest_timeout->flicks / ( GGTIME_FLICKS_PER_SECOND / 1000 );
+	}
+
+	bool server_ready;
+	bool client_ready[ ARRAY_COUNT( connections ) ];
+	WaitForTCPServer( &temp, timeout_ms, web_server_socket, &server_ready, clients, wait_for_read, n, client_ready );
 
 	Time now = Now();
 
-	if( results[ 0 ].readable ) {
+	if( server_ready ) {
 		AcceptIncomingConnections( now );
 	}
 
-	for( size_t i = 1; i < n; i++ ) {
-		if( results[ i ].readable ) {
-			ReceiveRequest( socket_to_connection[ i ] );
-		}
-		if( results[ i ].writeable ) {
-			SendResponse( socket_to_connection[ i ], now );
+	for( size_t i = 0; i < n; i++ ) {
+		if( client_ready[ i ] ) {
+			if( wait_for_read[ i ] ) {
+				ReceiveRequest( socket_to_connection[ i ] );
+			}
+			else {
+				SendResponse( socket_to_connection[ i ], now );
+			}
 		}
 	}
 
-	for( HTTPConnection & con : connections ) {
-		if( con.address == NULL_ADDRESS )
+	for( Optional< HTTPConnection > & con : connections ) {
+		if( !con.exists )
 			continue;
 
-		Time timeout = con.received_request ? RESPONSE_INACTIVITY_TIMEOUT : REQUEST_TIMEOUT;
-		if( now > con.last_activity + timeout ) {
-			con.should_close = true;
+		if( now > con->last_activity + kTimeout ) {
+			con->should_close = true;
 		}
 
-		if( con.should_close ) {
-			CloseSocket( con.socket );
-			FreeConnection( &con );
+		if( con->should_close ) {
+			ShutdownTCPServerClient( con->socket );
+			FreeConnection( con );
 		}
 	}
 }
@@ -376,10 +373,10 @@ static void WebServerThread( void * param ) {
 		WebServerFrame();
 	}
 
-	for( HTTPConnection & con : connections ) {
-		if( con.address != NULL_ADDRESS ) {
-			CloseSocket( con.socket );
-			FreeConnection( &con );
+	for( Optional< HTTPConnection > & con : connections ) {
+		if( con.exists ) {
+			ShutdownTCPServerClient( con->socket );
+			FreeConnection( con );
 		}
 	}
 }
@@ -391,14 +388,16 @@ void InitWebServer() {
 		return;
 	}
 
-	memset( connections, 0, sizeof( connections ) );
+	for( Optional< HTTPConnection > & c : connections ) {
+		c = NONE;
+	}
 	web_server_running = true;
 
 	constexpr size_t web_server_arena_size = Kilobytes( 128 );
 	void * web_server_arena_memory = sys_allocator->allocate( web_server_arena_size, 16 );
 	web_server_arena = ArenaAllocator( web_server_arena_memory, web_server_arena_size );
 
-	web_server_socket = NewTCPServer( sv_interface->value, sv_port->integer, NonBlocking_Yes );
+	web_server_socket = NewTCPServer( sv_interface->value, sv_port->integer );
 	web_server_thread = NewThread( WebServerThread );
 }
 
@@ -408,6 +407,6 @@ void ShutdownWebServer() {
 
 	web_server_running = false;
 	JoinThread( web_server_thread );
-	CloseSocket( web_server_socket );
+	ShutdownTCPServer( web_server_socket );
 	Free( sys_allocator, web_server_arena.get_memory() );
 }

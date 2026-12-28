@@ -113,13 +113,13 @@ struct client_static_t {
 	int frametime;                  // milliseconds since last frame
 	int realFrameTime;
 
-	Socket socket;
+	UDPSocket socket;
 
 	// screen rendering information
 	bool cgameActive;
 
 	// connection information
-	NetAddress serveraddress; // address of that server
+	IPAndPort serveraddress; // address of that server
 	Optional< Time > connect_time; // for connection retransmits
 	int connect_count;
 
@@ -213,7 +213,7 @@ void CL_AdjustServerTime( unsigned int gamemsec );
 void CL_SetClientState( connstate_t state );
 void CL_ClearState();
 
-void CL_Connect( const NetAddress & address );
+void CL_Connect( const IPAndPort & address );
 void CL_Reconnect_f();
 void CL_FinishConnect();
 void CL_ServerReconnect_f();

@@ -47,7 +47,7 @@ void SV_ClientResetCommandBuffers( client_t *client ) {
 	client->lastSentFrameNum = 0;
 }
 
-bool SV_ClientConnect( const NetAddress & address, client_t * client, char * userinfo, u64 session_id, int challenge, bool fakeClient ) {
+bool SV_ClientConnect( const IPAndPort & address, client_t * client, char * userinfo, u64 session_id, int challenge, bool fakeClient ) {
 	int edictnum = ( client - svs.clients ) + 1;
 	edict_t * ent = EDICT_NUM( edictnum );
 
@@ -71,7 +71,7 @@ bool SV_ClientConnect( const NetAddress & address, client_t * client, char * use
 	client->state = CS_CONNECTING;
 
 	if( fakeClient ) {
-		client->netchan.remoteAddress = NULL_ADDRESS;
+		client->netchan.remoteAddress = kNullAddress;
 	} else {
 		Netchan_Setup( &client->netchan, address, session_id );
 	}

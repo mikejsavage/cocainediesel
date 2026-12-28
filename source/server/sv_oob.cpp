@@ -24,18 +24,12 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "qcommon/time.h"
 
 struct SvMasterServer {
-	NetAddress ipv4, ipv6;
+	Optional< IPAndPort > ipv4, ipv6;
 };
 
 static SvMasterServer master_servers[ ARRAY_COUNT( MASTER_SERVERS ) ];
 
 extern Cvar * sv_iplimit;
-
-//==============================================================================
-//
-//MASTER SERVERS MANAGEMENT
-//
-//==============================================================================
 
 static void SV_ResolveMaster() {
 	TracyZoneScoped;
@@ -51,25 +45,20 @@ static void SV_ResolveMaster() {
 	}
 
 	for( size_t i = 0; i < ARRAY_COUNT( MASTER_SERVERS ); i++ ) {
-		bool ipv4 = DNS( MASTER_SERVERS[ i ], &master_servers[ i ].ipv4, DNSFamily_IPv4 );
-		bool ipv6 = DNS( MASTER_SERVERS[ i ], &master_servers[ i ].ipv6, DNSFamily_IPv6 );
+		Optional< IP > ipv4 = DNS( MASTER_SERVERS[ i ], DNSFamily_IPv4 );
+		Optional< IP > ipv6 = DNS( MASTER_SERVERS[ i ], DNSFamily_IPv6 );
 
-		if( !ipv4 && !ipv6 ) {
-			Com_Printf( "Can't resolve master server: %s\n", MASTER_SERVERS[ i ] );
+		if( !ipv4.exists && !ipv6.exists ) {
+			Com_GGPrint( "Can't resolve master server: {}", MASTER_SERVERS[ i ] );
 			continue;
 		}
 
-		Com_GGPrintNL( "Added new master server #{} at", i );
-
-		if( ipv4 ) {
-			master_servers[ i ].ipv4.port = PORT_MASTER;
-			Com_GGPrintNL( " {}", master_servers[ i ].ipv4 );
+		if( ipv4.exists ) {
+			master_servers[ i ].ipv4 = { ipv4.value, PORT_MASTER };
 		}
-		if( ipv6 ) {
-			master_servers[ i ].ipv6.port = PORT_MASTER;
-			Com_GGPrintNL( "{}{}", ipv4 ? " and " : " ", master_servers[ i ].ipv6 );
+		if( ipv6.exists ) {
+			master_servers[ i ].ipv6 = { ipv6.value, PORT_MASTER };
 		}
-		Com_Printf( "\n" );
 	}
 
 	svc.lastMasterResolve = Now();
@@ -107,11 +96,11 @@ void SV_MasterHeartbeat() {
 
 	for( const SvMasterServer & master : master_servers ) {
 		// warning: "DarkPlaces" is a protocol name here, not a game name. Do not replace it.
-		if( master.ipv4 != NULL_ADDRESS ) {
-			Netchan_OutOfBandPrint( svs.socket, master.ipv4, "heartbeat DarkPlaces\n" );
+		if( master.ipv4.exists ) {
+			Netchan_OutOfBandPrint( svs.socket, master.ipv4.value, "heartbeat DarkPlaces\n" );
 		}
-		if( master.ipv6 != NULL_ADDRESS ) {
-			Netchan_OutOfBandPrint( svs.socket, master.ipv6, "heartbeat DarkPlaces\n" );
+		if( master.ipv6.exists ) {
+			Netchan_OutOfBandPrint( svs.socket, master.ipv6.value, "heartbeat DarkPlaces\n" );
 		}
 	}
 }
@@ -182,7 +171,7 @@ static char *SV_LongInfoString( bool fullStatus ) {
 //
 //==============================================================================
 
-static void SVC_InfoResponse( const NetAddress & address, const Tokenized & args ) {
+static void SVC_InfoResponse( const IPAndPort & address, const Tokenized & args ) {
 	if( sv_showInfoQueries->integer ) {
 		Com_GGPrint( "Info Packet {} {}", address, args.tokens[ 1 ] );
 	}
@@ -219,7 +208,7 @@ static void SVC_InfoResponse( const NetAddress & address, const Tokenized & args
 	Netchan_OutOfBandPrint( svs.socket, address, "%s", response.c_str() );
 }
 
-static void MasterOrLivesowResponse( const NetAddress & address, const char * command, const Tokenized & args, bool include_players ) {
+static void MasterOrLivesowResponse( const IPAndPort & address, const char * command, const Tokenized & args, bool include_players ) {
 	if( sv_showInfoQueries->integer ) {
 		Com_GGPrint( "getstatus {}", address );
 	}
@@ -228,11 +217,11 @@ static void MasterOrLivesowResponse( const NetAddress & address, const char * co
 	Netchan_OutOfBandPrint( svs.socket, address, "%s", temp( "{}\n\\challenge\\{}{}", command, args.tokens[ 1 ], SV_LongInfoString( include_players ) ) );
 }
 
-static void SVC_GetStatusResponse( const NetAddress & address, const Tokenized & args ) {
+static void SVC_GetStatusResponse( const IPAndPort & address, const Tokenized & args ) {
 	MasterOrLivesowResponse( address, "statusResponse", args, true );
 }
 
-static void SVC_MasterServerResponse( const NetAddress & address, const Tokenized & args ) {
+static void SVC_MasterServerResponse( const IPAndPort & address, const Tokenized & args ) {
 	MasterOrLivesowResponse( address, "infoResponse", args, false );
 }
 
@@ -245,7 +234,7 @@ static void SVC_MasterServerResponse( const NetAddress & address, const Tokenize
 * flood the server with invalid connection IPs.  With a
 * challenge, they must give a valid IP address.
 */
-static void SVC_GetChallenge( const NetAddress & address, const Tokenized & args ) {
+static void SVC_GetChallenge( const IPAndPort & address, const Tokenized & args ) {
 	int oldest = 0;
 	int oldestTime = 0x7fffffff;
 
@@ -256,7 +245,7 @@ static void SVC_GetChallenge( const NetAddress & address, const Tokenized & args
 	// see if we already have a challenge for this ip
 	int i;
 	for( i = 0; i < MAX_CHALLENGES; i++ ) {
-		if( EqualIgnoringPort( address, svs.challenges[i].adr ) ) {
+		if( address.ip == svs.challenges[i].adr.ip ) {
 			break;
 		}
 		if( svs.challenges[i].time < oldestTime ) {
@@ -280,7 +269,7 @@ static void SVC_GetChallenge( const NetAddress & address, const Tokenized & args
 * SVC_DirectConnect
 * A connection request that did not come from the master
 */
-static void SVC_DirectConnect( const NetAddress & address, const Tokenized & args ) {
+static void SVC_DirectConnect( const IPAndPort & address, const Tokenized & args ) {
 	Optional< u32 > version = SpanToUnsigned< u32 >( args.tokens[ 1 ] );
 	if( version != APP_PROTOCOL_VERSION ) {
 		Netchan_OutOfBandPrint( svs.socket, address, "reject\n%i\nServer and client don't have the same version\n", 0 );
@@ -301,11 +290,11 @@ static void SVC_DirectConnect( const NetAddress & address, const Tokenized & arg
 	{
 		int i;
 		for( i = 0; i < MAX_CHALLENGES; i++ ) {
-			if( EqualIgnoringPort( address, svs.challenges[i].adr ) ) {
+			if( address.ip == svs.challenges[i].adr.ip ) {
 				if( challenge == svs.challenges[i].challenge ) {
 					svs.challenges[i].challenge = 0; // wsw : r1q2 : reset challenge
 					svs.challenges[i].time = 0;
-					svs.challenges[i].adr = NULL_ADDRESS;
+					svs.challenges[i].adr = kNullAddress;
 					break; // good
 				}
 				Netchan_OutOfBandPrint( svs.socket, address, "reject\n%i\nBad challenge\n", DROP_FLAG_AUTORECONNECT );
@@ -326,7 +315,7 @@ static void SVC_DirectConnect( const NetAddress & address, const Tokenized & arg
 			if( cl->state == CS_FREE ) {
 				continue;
 			}
-			if( EqualIgnoringPort( address, cl->netchan.remoteAddress ) ) {
+			if( address.ip == cl->netchan.remoteAddress.ip ) {
 				//r1: zombies are less dangerous
 				if( cl->state == CS_ZOMBIE ) {
 					previousclients++;
@@ -397,7 +386,7 @@ int SVC_FakeConnect( char * userinfo ) {
 	}
 
 	// get the game a chance to reject this connection or modify the userinfo
-	if( !SV_ClientConnect( NULL_ADDRESS, newcl, userinfo, 0, -1, true ) ) {
+	if( !SV_ClientConnect( kNullAddress, newcl, userinfo, 0, -1, true ) ) {
 		return -1;
 	}
 
@@ -410,12 +399,12 @@ int SVC_FakeConnect( char * userinfo ) {
 
 struct connectionless_cmd_t {
 	const char *name;
-	void ( *func )( const NetAddress & address );
+	void ( *func )( const IPAndPort & address );
 };
 
 static constexpr struct {
 	Span< const char > name;
-	void ( *func )( const NetAddress & address, const Tokenized & args );
+	void ( *func )( const IPAndPort & address, const Tokenized & args );
 	size_t num_args;
 } connectionless_cmds[] = {
 	{ "info", SVC_InfoResponse, 1 },
@@ -433,7 +422,7 @@ static constexpr struct {
 * Clients that are in the game can still send
 * connectionless packets.
 */
-void SV_ConnectionlessPacket( const NetAddress & address, msg_t * msg ) {
+void SV_ConnectionlessPacket( const IPAndPort & address, msg_t * msg ) {
 	MSG_BeginReading( msg );
 	MSG_ReadInt32( msg ); // skip the -1 marker
 

@@ -43,7 +43,7 @@ enum pmtype_t {
 
 //==============================================
 
-constexpr const char * MASTER_SERVERS[] = { "dpmaster.deathmask.net", "excalibur.nvg.ntnu.no" };
+constexpr Span< const char > MASTER_SERVERS[] = { "dpmaster.deathmask.net", "excalibur.nvg.ntnu.no" };
 
 // SyncEntityState->event values
 // entity events are for effects that take place relative

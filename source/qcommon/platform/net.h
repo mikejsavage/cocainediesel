@@ -14,17 +14,17 @@ struct sockaddr_storage;
 void InitNetworking();
 void ShutdownNetworking();
 
-u64 OpenOSSocket( AddressFamily family, UDPOrTCP type, u16 port );
-bool BindOSSocket( u64 handle, const sockaddr * address, int address_size );
-void CloseOSSocket( u64 handle );
+Optional< Opaque< Socket > > OpenOSSocket( AddressFamily family, UDPOrTCP type, u16 port );
+bool BindOSSocket( Opaque< Socket > socket, const sockaddr * address, int address_size );
+void CloseOSSocket( Opaque< Socket > socket );
 
-void OSSocketMakeNonblocking( u64 handle );
-void OSSocketSetSockOptOne( u64 handle, int level, int opt );
-bool OSSocketBindToInterface( u64 handle, const char * interface );
+void OSSocketMakeNonblocking( Opaque< Socket > socket );
+void OSSocketSetSockOptOne( Opaque< Socket > socket, int level, int opt );
+bool OSSocketBindToInterface( Opaque< Socket > socket, const char * interface );
 
 // these return false if the tcp connection was closed
-bool OSSocketSend( u64 handle, const void * data, size_t n, const sockaddr_storage * destination, size_t destination_size, size_t * sent );
-bool OSSocketReceive( u64 handle, void * data, size_t n, sockaddr_storage * source, size_t * received );
+bool OSSocketSend( Opaque< Socket > socket, const void * data, size_t n, const sockaddr_storage * destination, size_t destination_size, size_t * sent );
+bool OSSocketReceive( Opaque< Socket > socket, void * data, size_t n, sockaddr_storage * source, size_t * received );
 
-void OSSocketListen( u64 handle );
-u64 OSSocketAccept( u64 handle, sockaddr_storage * address );
+void OSSocketListen( Opaque< Socket > socket );
+Optional< Opaque< Socket > > OSSocketAccept( Opaque< Socket > socket, sockaddr_storage * address );

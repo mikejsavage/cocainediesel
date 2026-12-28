@@ -491,7 +491,7 @@ void ClientUserinfoChanged( edict_t * ent, const char * userinfo ) {
 * Changing levels will NOT cause this to be called again, but
 * loadgames will.
 */
-bool ClientConnect( edict_t *ent, char *userinfo, const NetAddress & address, bool fakeClient ) {
+bool ClientConnect( edict_t *ent, char *userinfo, const IPAndPort & address, bool fakeClient ) {
 	Assert( ent );
 	Assert( userinfo && Info_Validate( userinfo ) );
 

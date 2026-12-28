@@ -89,7 +89,7 @@ static Cvar * net_showfragments;
 *
 * Sends an out-of-band datagram
 */
-static void Netchan_OutOfBand( Socket socket, const NetAddress & address, const void * data, size_t length ) {
+static void Netchan_OutOfBand( UDPSocket socket, const IPAndPort & address, const void * data, size_t length ) {
 	uint8_t send_buf[MAX_PACKETLEN];
 	msg_t send = NewMSGWriter( send_buf, sizeof( send_buf ) );
 
@@ -104,7 +104,7 @@ static void Netchan_OutOfBand( Socket socket, const NetAddress & address, const 
 *
 * Sends a text message in an out-of-band datagram
 */
-void Netchan_OutOfBandPrint( Socket socket, const NetAddress & address, const char * format, ... ) {
+void Netchan_OutOfBandPrint( UDPSocket socket, const IPAndPort & address, const char * format, ... ) {
 	va_list argptr;
 	char string[MAX_PACKETLEN - 4];
 
@@ -120,7 +120,7 @@ void Netchan_OutOfBandPrint( Socket socket, const NetAddress & address, const ch
 *
 * called to open a channel to a remote system
 */
-void Netchan_Setup( netchan_t * chan, const NetAddress & address, u64 session_id ) {
+void Netchan_Setup( netchan_t * chan, const IPAndPort & address, u64 session_id ) {
 	memset( chan, 0, sizeof( * chan ) );
 
 	chan->remoteAddress = address;
@@ -173,7 +173,7 @@ static void Netchan_DropAllFragments( netchan_t * chan ) {
 *
 * Send one fragment of the current message
 */
-bool Netchan_TransmitNextFragment( Socket socket, netchan_t * chan ) {
+bool Netchan_TransmitNextFragment( UDPSocket socket, netchan_t * chan ) {
 	uint8_t send_buf[MAX_PACKETLEN];
 	msg_t send = NewMSGWriter( send_buf, sizeof( send_buf ) );
 
@@ -237,7 +237,7 @@ bool Netchan_TransmitNextFragment( Socket socket, netchan_t * chan ) {
 *
 * Send all remaining fragments at once
 */
-bool Netchan_PushAllFragments( Socket socket, netchan_t * chan ) {
+bool Netchan_PushAllFragments( UDPSocket socket, netchan_t * chan ) {
 	while( chan->unsentFragments ) {
 		if( !Netchan_TransmitNextFragment( socket, chan ) ) {
 			return false;
@@ -253,7 +253,7 @@ bool Netchan_PushAllFragments( Socket socket, netchan_t * chan ) {
 * Sends a message to a connection, fragmenting if necessary
 * A 0 length will still generate a packet.
 */
-bool Netchan_Transmit( Socket socket, netchan_t * chan, msg_t * msg ) {
+bool Netchan_Transmit( UDPSocket socket, netchan_t * chan, msg_t * msg ) {
 	Assert( msg );
 	Assert( msg->cursize <= MAX_MSGLEN );
 

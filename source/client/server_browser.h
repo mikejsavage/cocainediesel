@@ -4,7 +4,7 @@
 #include "qcommon/net.h"
 
 struct ServerBrowserEntry {
-	NetAddress address;
+	IPAndPort address;
 	u64 id;
 	char name[ 128 ];
 	char map[ 64 ];
@@ -23,4 +23,4 @@ void ServerBrowserFrame();
 
 struct msg_t;
 void ParseMasterServerResponse( msg_t * msg, bool allow_ipv6 );
-void ParseGameServerResponse( msg_t * msg, const NetAddress & address );
+void ParseGameServerResponse( msg_t * msg, const IPAndPort & address );

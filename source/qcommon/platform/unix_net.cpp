@@ -15,34 +15,29 @@
 void InitNetworking() { }
 void ShutdownNetworking() { }
 
-static u64 OSSocketToHandle( int socket ) {
-	return socket == -1 ? 0 : socket + 1;
-}
+struct Socket {
+	int socket;
+};
 
-static int HandleToOSSocket( u64 handle ) {
-	Assert( handle != 0 );
-	return checked_cast< int >( handle - 1 );
-}
-
-u64 OpenOSSocket( AddressFamily family, UDPOrTCP type, u16 port ) {
-	int first_arg = family == AddressFamily_IPv4 ? AF_INET : AF_INET6;
-	int second_arg = type == UDPOrTCP_UDP ? SOCK_DGRAM : SOCK_STREAM;
-	int third_arg = type == UDPOrTCP_UDP ? IPPROTO_UDP : IPPROTO_TCP;
-
-	int s = socket( first_arg, second_arg, third_arg );
+Optional< Opaque< Socket > > OpenOSSocket( AddressFamily family, UDPOrTCP type, u16 port ) {
+	int s = socket(
+		family == AddressFamily_IPv4 ? AF_INET : AF_INET6,
+		type == UDPOrTCP_UDP ? SOCK_DGRAM : SOCK_STREAM,
+		type == UDPOrTCP_UDP ? IPPROTO_UDP : IPPROTO_TCP
+	);
 	if( s == -1 ) {
-		FatalErrno( "socket" );
+		return NONE;
 	}
 
 #if PLATFORM_MACOS
-	OSSocketSetSockOptOne( OSSocketToHandle( s ), SOL_SOCKET, SO_NOSIGPIPE );
+	OSSocketSetSockOptOne( Socket{ s }, SOL_SOCKET, SO_NOSIGPIPE );
 #endif
 
-	return OSSocketToHandle( s );
+	return Opaque( Socket { s } );
 }
 
-bool BindOSSocket( u64 handle, const sockaddr * address, int address_size ) {
-	if( bind( HandleToOSSocket( handle ), address, address_size ) == -1 ) {
+bool BindOSSocket( Opaque< Socket > socket, const sockaddr * address, int address_size ) {
+	if( bind( socket.unwrap()->socket, address, address_size ) == -1 ) {
 		if( errno == EADDRNOTAVAIL ) {
 			return false;
 		}
@@ -52,29 +47,29 @@ bool BindOSSocket( u64 handle, const sockaddr * address, int address_size ) {
 	return true;
 }
 
-void CloseOSSocket( u64 handle ) {
-	if( close( HandleToOSSocket( handle ) ) == -1 ) {
+void CloseOSSocket( Opaque< Socket > socket ) {
+	if( close( socket.unwrap()->socket ) == -1 ) {
 		FatalErrno( "CloseOSSocket" );
 	}
 }
 
-void OSSocketMakeNonblocking( u64 handle ) {
+void OSSocketMakeNonblocking( Opaque< Socket > socket ) {
 	int one = 1;
-	if( ioctl( HandleToOSSocket( handle ), FIONBIO, &one ) == -1 ) {
+	if( ioctl( socket.unwrap()->socket, FIONBIO, &one ) == -1 ) {
 		FatalErrno( "ioctl" );
 	}
 }
 
-void OSSocketSetSockOptOne( u64 handle, int level, int opt ) {
+void OSSocketSetSockOptOne( Opaque< Socket > socket, int level, int opt ) {
 	int one = 1;
-	if( setsockopt( HandleToOSSocket( handle ), level, opt, ( char * ) &one, sizeof( one ) ) == -1 ) {
+	if( setsockopt( socket.unwrap()->socket, level, opt, ( char * ) &one, sizeof( one ) ) == -1 ) {
 		FatalErrno( "setsockopt" );
 	}
 }
 
 #if PLATFORM_LINUX
-bool OSSocketBindToInterface( u64 handle, const char * interface ) {
-	if( setsockopt( HandleToOSSocket( handle ), SOL_SOCKET, SO_BINDTODEVICE, interface, strlen( interface ) ) == 0 )
+bool OSSocketBindToInterface( Opaque< Socket > socket, const char * interface ) {
+	if( setsockopt( socket.unwrap()->socket, SOL_SOCKET, SO_BINDTODEVICE, interface, strlen( interface ) ) == 0 )
 		return true;
 	if( errno == ENODEV )
 		return false;
@@ -82,30 +77,26 @@ bool OSSocketBindToInterface( u64 handle, const char * interface ) {
 }
 #endif
 
-bool OSSocketSend( u64 handle, const void * data, size_t n, const sockaddr_storage * destination, size_t destination_size, size_t * sent ) {
+bool OSSocketSend( Opaque< Socket > socket, const void * data, size_t n, const sockaddr_storage * destination, size_t destination_size, size_t * sent ) {
 #if PLATFORM_MACOS
 	constexpr int sendto_flags = 0;
 #else
 	constexpr int sendto_flags = MSG_NOSIGNAL;
 #endif
 
-	int socket = HandleToOSSocket( handle );
-
 	while( true ) {
-		int ret = sendto( socket, ( const char * ) data, checked_cast< int >( n ), sendto_flags,
+		int ret = sendto( socket.unwrap()->socket, ( const char * ) data, checked_cast< int >( n ), sendto_flags,
 			( const sockaddr * ) destination, checked_cast< int >( destination_size ) );
 		if( ret == -1 ) {
 			if( errno == EINTR ) {
 				continue;
 			}
-			if( errno == EAGAIN ) {
+			if( errno == EAGAIN || errno == EWOULDBLOCK ) {
 				*sent = 0;
 				return true;
 			}
-			if( errno == ECONNRESET || errno == ENETUNREACH ) {
-				return false;
-			}
-			FatalErrno( "sendto" );
+
+			return false;
 		}
 
 		*sent = checked_cast< size_t >( ret );
@@ -113,12 +104,11 @@ bool OSSocketSend( u64 handle, const void * data, size_t n, const sockaddr_stora
 	}
 }
 
-bool OSSocketReceive( u64 handle, void * data, size_t n, sockaddr_storage * source, size_t * received ) {
-	int socket = HandleToOSSocket( handle );
+bool OSSocketReceive( Opaque< Socket > socket, void * data, size_t n, sockaddr_storage * source, size_t * received ) {
 	socklen_t source_size = sizeof( sockaddr_in6 );
 
 	while( true ) {
-		int ret = recvfrom( socket, ( char * ) data, n, 0, ( sockaddr * ) source, &source_size );
+		int ret = recvfrom( socket.unwrap()->socket, ( char * ) data, n, 0, ( sockaddr * ) source, &source_size );
 		if( ret == -1 ) {
 			if( errno == EINTR ) {
 				continue;
@@ -127,10 +117,7 @@ bool OSSocketReceive( u64 handle, void * data, size_t n, sockaddr_storage * sour
 				*received = 0;
 				return true;
 			}
-			if( errno == ECONNRESET ) {
-				return false;
-			}
-			FatalErrno( "recvfrom" );
+			return false;
 		}
 
 		*received = checked_cast< size_t >( ret );
@@ -138,76 +125,84 @@ bool OSSocketReceive( u64 handle, void * data, size_t n, sockaddr_storage * sour
 	}
 }
 
-void OSSocketListen( u64 handle ) {
-	if( handle == 0 ) {
-		return;
-	}
-
-	int socket = HandleToOSSocket( handle );
-	if( listen( socket, 8 ) == -1 ) {
+void OSSocketListen( Opaque< Socket > socket ) {
+	if( listen( socket.unwrap()->socket, 8 ) == -1 ) {
 		FatalErrno( "listen" );
 	}
 }
 
-u64 OSSocketAccept( u64 handle, sockaddr_storage * address ) {
-	int socket = HandleToOSSocket( handle );
-
+Optional< Opaque< Socket > > OSSocketAccept( Opaque< Socket > socket, sockaddr_storage * address ) {
 	socklen_t address_size = sizeof( sockaddr_in6 );
-	int client = accept( socket, ( sockaddr * ) address, &address_size );
-	if( client == -1 ) {
-		if( errno == EINTR || errno == EAGAIN ) {
-			return 0;
-		}
-		FatalErrno( "accept" );
-	}
-
-	return OSSocketToHandle( client );
+	int client = accept( socket.unwrap()->socket, ( sockaddr * ) address, &address_size );
+	return client == -1 ? NONE : Optional( Opaque( Socket { client } ) );
 }
 
-void WaitForSockets( TempAllocator * temp, const Socket * sockets, size_t num_sockets, s64 timeout_ms, WaitForSocketWriteableBool wait_for_writeable, WaitForSocketResult * results ) {
-	short events = wait_for_writeable ? POLLIN | POLLOUT : POLLIN;
-
-	DynamicArray< pollfd > fds( temp );
-	for( size_t i = 0; i < num_sockets; i++ ) {
-		if( sockets[ i ].ipv4 != 0 ) {
-			pollfd fd = { HandleToOSSocket( sockets[ i ].ipv4 ), events };
-			fds.add( fd );
-		}
-		if( sockets[ i ].ipv6 != 0 ) {
-			pollfd fd = { HandleToOSSocket( sockets[ i ].ipv6 ), events };
-			fds.add( fd );
-		}
+void WaitForUDPServer( UDPSocket server, u32 timeout_ms ) {
+	BoundedDynamicArray< struct pollfd, 2 > fds = { };
+	if( server.ipv4.exists ) {
+		fds.must_add( { server.ipv4->unwrap()->socket, POLLIN } );
+	}
+	if( server.ipv6.exists ) {
+		fds.must_add( { server.ipv6->unwrap()->socket, POLLIN } );
 	}
 
-	DynamicArray< size_t > fd_to_socket( temp );
-	for( size_t i = 0; i < num_sockets; i++ ) {
-		if( sockets[ i ].ipv4 != 0 ) {
-			fd_to_socket.add( i );
-		}
-		if( sockets[ i ].ipv6 != 0 ) {
-			fd_to_socket.add( i );
-		}
-	}
+	while( true ) {
+		int ret = poll( fds.ptr(), fds.size(), timeout_ms );
+		if( ret >= 0 )
+			break;
 
-	int ret = poll( fds.ptr(), fds.size(), checked_cast< int >( timeout_ms ) );
-	if( ret == -1 ) {
 		if( errno == EINTR ) {
-			return;
+			continue;
 		}
+
 		FatalErrno( "poll" );
 	}
+}
 
-	if( results == NULL )
-		return;
+void WaitForTCPServer(
+	TempAllocator * temp, Optional< u32 > timeout_ms, TCPServer server, bool * server_ready,
+	const TCPServerClient * clients, const bool * wait_for_read, size_t num_clients, bool * client_ready
+) {
+	DynamicArray< struct pollfd > fds( temp );
 
-	for( size_t i = 0; i < num_sockets; i++ ) {
-		results[ i ] = { false, false };
+	if( server.ipv4.exists ) {
+		fds.add( pollfd { .fd = server.ipv4->unwrap()->socket, .events = POLLIN } );
+	}
+	if( server.ipv6.exists ) {
+		fds.add( pollfd { .fd = server.ipv6->unwrap()->socket, .events = POLLIN } );
 	}
 
-	for( size_t i = 0; i < fds.size(); i++ ) {
-		size_t idx = fd_to_socket[ i ];
-		results[ idx ].readable = results[ idx ].readable || HasAllBits( fds[ i ].revents, short( POLLIN ) );
-		results[ idx ].writeable = results[ idx ].writeable || HasAllBits( fds[ i ].revents, short( POLLOUT ) );
+	size_t first_client_idx = fds.size();
+	for( size_t i = 0; i < num_clients; i++ ) {
+		fds.add( pollfd {
+			.fd = clients[ i ].socket.unwrap()->socket,
+			.events = short( wait_for_read[ i ] ? POLLIN : POLLOUT ),
+		} );
+	}
+
+	printf( "poll time\n" );
+	while( true ) {
+		int ret = poll( fds.ptr(), fds.size(), timeout_ms.exists ? timeout_ms.value : -1 );
+		if( ret >= 0 )
+			break;
+
+		if( errno == EINTR ) {
+			continue;
+		}
+
+		FatalErrno( "poll" );
+	}
+	printf( "poll over\n" );
+
+	*server_ready = false;
+	for( size_t i = 0; i < first_client_idx; i++ ) {
+		if( fds[ i ].revents & POLLIN ) {
+			*server_ready = true;
+		}
+	}
+
+	for( size_t i = first_client_idx; i < fds.size(); i++ ) {
+		client_ready[ i - first_client_idx ] = fds[ i ].revents != 0;
 	}
 }
 

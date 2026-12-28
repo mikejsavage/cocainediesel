@@ -418,7 +418,7 @@ SDL_AppResult SDL_AppEvent( void * appstate, SDL_Event * event ) {
 			OnScroll( event->wheel );
 			break;
 
-		case SDL_EVENT_WINDOW_RESIZED:
+		case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
 		case SDL_EVENT_WINDOW_MOVED:
 			OnWindowResizedOrMoved( event->window );
 			break;

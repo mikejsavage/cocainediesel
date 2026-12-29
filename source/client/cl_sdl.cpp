@@ -12,7 +12,6 @@
 #include "imgui/imgui_internal.h"
 #include "imgui/imgui_impl_sdl3.h"
 
-
 #define SDL_MAIN_USE_CALLBACKS
 #include "sdl/SDL3/SDL_audio.h"
 #include "sdl/SDL3/SDL_events.h"

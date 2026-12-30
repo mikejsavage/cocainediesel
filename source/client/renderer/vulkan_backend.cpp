@@ -199,7 +199,7 @@ static VkSampler samplers[ Sampler_Count ];
 template<> constexpr size_t OpaqueSize< tracy::VkCtxScope > = sizeof( tracy::VkCtxScope );
 template<> constexpr size_t OpaqueAlignment< tracy::VkCtxScope > = alignof( tracy::VkCtxScope );
 template<> constexpr bool OpaqueCopyable< tracy::VkCtxScope > = false;
-static Opaque< tracy::VkCtxScope > tracy_render_pass_zones[ RenderPass_Count ];
+// static Opaque< tracy::VkCtxScope > tracy_render_pass_zones[ RenderPass_Count ];
 
 static constexpr VkRect2D no_scissor = { .extent = { S32_MAX, S32_MAX } };
 

@@ -95,7 +95,7 @@ void OSSocketSetSockOptOne( u64 handle, int level, int opt ) {
 	}
 }
 
-bool OSSocketSend( u64 handle, const void * data, size_t n, const sockaddr_storage * destination, size_t destination_size, size_t * sent ) {
+Optional< size_t > OSSocketSend( u64 handle, const void * data, size_t n, const sockaddr_storage * destination, size_t destination_size ) {
 	SOCKET socket = HandleToOSSocket( handle );
 
 	int ret = sendto( socket, ( const char * ) data, checked_cast< int >( n ), 0,
@@ -103,20 +103,18 @@ bool OSSocketSend( u64 handle, const void * data, size_t n, const sockaddr_stora
 	if( ret == SOCKET_ERROR ) {
 		int error = WSAGetLastError();
 		if( error == WSAEWOULDBLOCK ) {
-			*sent = 0;
-			return true;
+			return 0;
 		}
 		if( error == WSAENETUNREACH || error == WSAENETRESET || error == WSAECONNABORTED || error == WSAECONNRESET || error == WSAEHOSTUNREACH ) {
-			return false;
+			return NONE;
 		}
 		FatalWSA( "sendto" );
 	}
 
-	*sent = checked_cast< size_t >( ret );
-	return true;
+	return checked_cast< size_t >( ret );
 }
 
-bool OSSocketReceive( u64 handle, void * data, size_t n, sockaddr_storage * source, size_t * received ) {
+Optional< size_t > OSSocketReceive( u64 handle, void * data, size_t n, sockaddr_storage * source ) {
 	SOCKET socket = HandleToOSSocket( handle );
 
 	int source_size = sizeof( sockaddr_in6 );
@@ -124,17 +122,15 @@ bool OSSocketReceive( u64 handle, void * data, size_t n, sockaddr_storage * sour
 	if( ret == SOCKET_ERROR ) {
 		int error = WSAGetLastError();
 		if( error == WSAEWOULDBLOCK ) {
-			*received = 0;
-			return true;
+			return 0;
 		}
 		if( error == WSAECONNABORTED || error == WSAECONNRESET ) {
-			return false;
+			return NONE;
 		}
 		FatalWSA( "recvfrom" );
 	}
 
-	*received = checked_cast< size_t >( ret );
-	return true;
+	return checked_cast< size_t >( ret );
 }
 
 void OSSocketListen( u64 handle ) {

@@ -99,9 +99,8 @@ TCPServer NewTCPServer( const char * interface, u16 port );
 void ShutdownTCPServer( TCPServer server );
 Optional< TCPServerClient > TCPAccept( TCPServer server );
 void ShutdownTCPServerClient( TCPServerClient client );
-bool TCPSend( TCPServerClient client, const void * data, size_t n, size_t * sent );
-bool TCPSendFile( TCPServerClient client, FILE * file, size_t offset, size_t n, size_t * sent );
-bool TCPReceive( TCPServerClient client, void * data, size_t n, size_t * received );
+Optional< size_t > TCPSend( TCPServerClient client, const void * data, size_t n );
+Optional< size_t > TCPReceive( TCPServerClient client, void * data, size_t n );
 
 void WaitForUDPServer( UDPSocket server, u32 timeout_ms );
 void WaitForTCPServer( TempAllocator * temp, Optional< u32 > timeout_ms, TCPServer server, bool * server_ready,

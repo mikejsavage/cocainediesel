@@ -163,17 +163,17 @@ static void ReceiveRequest( HTTPConnection * con ) {
 		return;
 
 	while( true ) {
-		size_t received;
-		if( !TCPReceive( con->socket, con->request + con->request_size, sizeof( con->request ) - con->request_size, &received ) ) {
+		Optional< size_t > received = TCPReceive( con->socket, con->request + con->request_size, sizeof( con->request ) - con->request_size );
+		if( !received.exists ) {
 			con->should_close = true;
 			break;
 		}
-		if( received == 0 ) {
+		if( *received == 0 ) {
 			break;
 		}
 
 		size_t last_request_size = con->request_size;
-		con->request_size += received;
+		con->request_size += *received;
 
 		// don't update last_activity, we want to kill the connection
 		// if they don't send a request in time
@@ -211,28 +211,28 @@ static void ReceiveRequest( HTTPConnection * con ) {
 	}
 }
 
-static bool SendFileChunk( TCPServerClient socket, FILE * f, size_t offset, size_t * sent ) {
+static Optional< size_t > SendFileChunk( TCPServerClient socket, FILE * f, size_t offset ) {
 	Seek( f, offset );
 
 	char buf[ 8192 ];
 	size_t r = fread( buf, 1, sizeof( buf ), f );
 	if( r < sizeof( buf ) && ferror( f ) ) {
-		return false;
+		return NONE;
 	}
 
-	*sent = 0;
-	while( *sent < r ) {
-		size_t w;
-		if( !TCPSend( socket, buf + *sent, r - *sent, &w ) ) {
-			return false;
+	size_t sent = 0;
+	while( sent < r ) {
+		Optional< size_t > w = TCPSend( socket, buf + sent, r - sent );
+		if( !w.exists ) {
+			return NONE;
 		}
-		if( w == 0 ) {
+		if( *w == 0 ) {
 			break;
 		}
-		*sent += w;
+		sent += *w;
 	}
 
-	return true;
+	return sent;
 }
 
 static void SendResponse( HTTPConnection * con, Time now ) {
@@ -241,16 +241,16 @@ static void SendResponse( HTTPConnection * con, Time now ) {
 
 	HTTPResponse * response = &con->response;
 	while( response->headers_sent < response->headers.length() ) {
-		size_t sent;
-		if( !TCPSend( con->socket, response->headers.c_str() + response->headers_sent, response->headers.length() - response->headers_sent, &sent ) ) {
+		Optional< size_t > sent = TCPSend( con->socket, response->headers.c_str() + response->headers_sent, response->headers.length() - response->headers_sent );
+		if( !sent.exists ) {
 			con->should_close = true;
 			return;
 		}
-		if( sent == 0 ) {
+		if( *sent == 0 ) {
 			break;
 		}
 
-		response->headers_sent += sent;
+		response->headers_sent += *sent;
 		con->last_activity = now;
 	}
 
@@ -259,16 +259,16 @@ static void SendResponse( HTTPConnection * con, Time now ) {
 	}
 
 	while( response->file_sent < response->file_size ) {
-		size_t sent;
-		if( !SendFileChunk( con->socket, response->file, response->file_sent, &sent ) ) {
+		Optional< size_t > sent = SendFileChunk( con->socket, response->file, response->file_sent );
+		if( !sent.exists ) {
 			con->should_close = true;
 			return;
 		}
-		if( sent == 0 ) {
+		if( *sent == 0 ) {
 			break;
 		}
 
-		response->file_sent += sent;
+		response->file_sent += *sent;
 		con->last_activity = now;
 	}
 

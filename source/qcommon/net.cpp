@@ -234,29 +234,25 @@ size_t UDPSend( UDPSocket udp, IPAndPort destination, const void * data, size_t 
 	socklen_t sockaddr_size;
 	sockaddr_storage sockaddr = CDToSockaddr( destination, &sockaddr_size );
 
-	size_t sent;
-	OSSocketSend( socket.value, data, n, &sockaddr, sockaddr_size, &sent );
-	return sent;
+	return Default( OSSocketSend( socket.value, data, n, &sockaddr, sockaddr_size ), size_t( 0 ) );
 }
 
 size_t UDPReceive( UDPSocket socket, IPAndPort * source, void * data, size_t n ) {
 	if( socket.ipv4.exists ) {
 		sockaddr_storage sockaddr;
-		size_t received;
-		OSSocketReceive( socket.ipv4.value, data, n, &sockaddr, &received );
-		if( received > 0 ) {
+		Optional< size_t > received = OSSocketReceive( socket.ipv4.value, data, n, &sockaddr );
+		if( Default( received, size_t( 0 ) ) > 0 ) {
 			*source = SockaddrToCD( &sockaddr );
-			return received;
+			return received.value;
 		}
 	}
 
 	if( socket.ipv6.exists ) {
 		sockaddr_storage sockaddr;
-		size_t received;
-		OSSocketReceive( socket.ipv6.value, data, n, &sockaddr, &received );
-		if( received > 0 ) {
+		Optional< size_t > received = OSSocketReceive( socket.ipv6.value, data, n, &sockaddr );
+		if( Default( received, size_t( 0 ) ) > 0 ) {
 			*source = SockaddrToCD( &sockaddr );
-			return received;
+			return received.value;
 		}
 	}
 
@@ -304,10 +300,10 @@ Optional< TCPServerClient > TCPAccept( TCPServer server ) {
 	return ipv4.exists ? ipv4 : Accept( server.ipv6 );
 }
 
-bool TCPSend( TCPServerClient client, const void * data, size_t n, size_t * sent ) {
-	return OSSocketSend( client.socket, data, n, NULL, 0, sent );
+Optional< size_t > TCPSend( TCPServerClient client, const void * data, size_t n ) {
+	return OSSocketSend( client.socket, data, n, NULL, 0 );
 }
 
-bool TCPReceive( TCPServerClient client, void * data, size_t n, size_t * received ) {
-	return OSSocketReceive( client.socket, data, n, NULL, received );
+Optional< size_t > TCPReceive( TCPServerClient client, void * data, size_t n ) {
+	return OSSocketReceive( client.socket, data, n, NULL );
 }

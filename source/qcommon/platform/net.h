@@ -23,8 +23,8 @@ void OSSocketSetSockOptOne( Opaque< Socket > socket, int level, int opt );
 bool OSSocketBindToInterface( Opaque< Socket > socket, const char * interface );
 
 // these return false if the tcp connection was closed
-bool OSSocketSend( Opaque< Socket > socket, const void * data, size_t n, const sockaddr_storage * destination, size_t destination_size, size_t * sent );
-bool OSSocketReceive( Opaque< Socket > socket, void * data, size_t n, sockaddr_storage * source, size_t * received );
+Optional< size_t > OSSocketSend( Opaque< Socket > socket, const void * data, size_t n, const sockaddr_storage * destination, size_t destination_size );
+Optional< size_t > OSSocketReceive( Opaque< Socket > socket, void * data, size_t n, sockaddr_storage * source );
 
 void OSSocketListen( Opaque< Socket > socket );
 Optional< Opaque< Socket > > OSSocketAccept( Opaque< Socket > socket, sockaddr_storage * address );

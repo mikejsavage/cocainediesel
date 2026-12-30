@@ -77,7 +77,7 @@ bool OSSocketBindToInterface( Opaque< Socket > socket, const char * interface ) 
 }
 #endif
 
-bool OSSocketSend( Opaque< Socket > socket, const void * data, size_t n, const sockaddr_storage * destination, size_t destination_size, size_t * sent ) {
+Optional< size_t > OSSocketSend( Opaque< Socket > socket, const void * data, size_t n, const sockaddr_storage * destination, size_t destination_size ) {
 #if PLATFORM_MACOS
 	constexpr int sendto_flags = 0;
 #else
@@ -92,19 +92,17 @@ bool OSSocketSend( Opaque< Socket > socket, const void * data, size_t n, const s
 				continue;
 			}
 			if( errno == EAGAIN || errno == EWOULDBLOCK ) {
-				*sent = 0;
-				return true;
+				return 0;
 			}
 
-			return false;
+			return NONE;
 		}
 
-		*sent = checked_cast< size_t >( ret );
-		return true;
+		return checked_cast< size_t >( ret );
 	}
 }
 
-bool OSSocketReceive( Opaque< Socket > socket, void * data, size_t n, sockaddr_storage * source, size_t * received ) {
+Optional< size_t > OSSocketReceive( Opaque< Socket > socket, void * data, size_t n, sockaddr_storage * source ) {
 	socklen_t source_size = sizeof( sockaddr_in6 );
 
 	while( true ) {
@@ -114,14 +112,12 @@ bool OSSocketReceive( Opaque< Socket > socket, void * data, size_t n, sockaddr_s
 				continue;
 			}
 			if( errno == EAGAIN ) {
-				*received = 0;
-				return true;
+				return 0;
 			}
-			return false;
+			return NONE;
 		}
 
-		*received = checked_cast< size_t >( ret );
-		return true;
+		return checked_cast< size_t >( ret );
 	}
 }
 

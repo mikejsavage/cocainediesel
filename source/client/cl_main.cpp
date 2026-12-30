@@ -168,6 +168,47 @@ void CL_Connect( const NetAddress & address ) {
 	cls.lastPacketReceivedTime = cls.realtime; // reset the timeout limit
 }
 
+static Span< const char > SplitIntoHostnameAndPort( Span< const char > str, Optional< u16 > * port ) {
+	Assert( str.n > 0 );
+	*port = NONE;
+
+	// [ipv6] and [ipv6]:port
+	if( str[ 0 ] == '[' ) {
+		Optional< Span< const char > > closing_bracket = StrChrSpan( str, ']' );
+		if( !closing_bracket.exists ) {
+			return { };
+		}
+
+		if( closing_bracket->n == 1 ) {
+			// [ipv6]
+			return str;
+		}
+
+		if( closing_bracket->n < strlen( "]:" ) ) {
+			return { };
+		}
+
+		*port = SpanToUnsigned< u16 >( closing_bracket.value + 2 );
+		return str.slice( 0, closing_bracket->ptr - str.ptr + 1 );
+	}
+
+	Optional< Span< const char > > first_colon = StrChrSpan( str, ':' );
+	if( !first_colon.exists ) {
+		// portless url/ipv4
+		return str;
+	}
+
+	Optional< Span< const char > > second_colon = StrChrSpan( first_colon.value + 1, ':' );
+	if( second_colon.exists ) {
+		// portless ipv6
+		return str;
+	}
+
+	// url/ipv4:port
+	*port = SpanToUnsigned< u16 >( first_colon.value + 1 );
+	return str.slice( 0, first_colon->ptr - str.ptr );
+}
+
 static void CL_Connect_f( const Tokenized & args ) {
 	if( args.tokens.n < 2 ) {
 		Com_Printf( "Usage: connect <address>\n" );
@@ -185,7 +226,7 @@ static void CL_Connect_f( const Tokenized & args ) {
 		arg += password.n + 1;
 	}
 
-	u16 port;
+	Optional< u16 > port;
 	Span< const char > hostname = SplitIntoHostnameAndPort( arg, &port );
 
 	NetAddress address;
@@ -193,7 +234,7 @@ static void CL_Connect_f( const Tokenized & args ) {
 		Com_Printf( "Bad server address\n" );
 		return;
 	}
-	address.port = port == 0 ? PORT_SERVER : port;
+	address.port = Default( port, PORT_SERVER );
 
 	CL_Connect( address );
 }

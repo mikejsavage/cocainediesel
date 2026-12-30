@@ -294,6 +294,16 @@ const char * StrChr( Span< const char > str, char c ) {
 	return ( const char * ) memchr( str.ptr, c, str.n );
 }
 
+Optional< Span< const char > > StrChrSpan( Span< const char > str, char c ) {
+	for( size_t i = 0; i < str.n; i++ ) {
+		if( str[ i ] == c ) {
+			return str + i;
+		}
+	}
+
+	return NONE;
+}
+
 char * StrChr( Span< char > str, char c ) {
 	return ( char * ) memchr( str.ptr, c, str.n );
 }

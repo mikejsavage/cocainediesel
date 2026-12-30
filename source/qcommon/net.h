@@ -57,7 +57,6 @@ enum DNSFamily {
 	DNSFamily_IPv6,
 };
 
-Span< const char > SplitIntoHostnameAndPort( Span< const char > str, u16 * port );
 bool DNS( const char * hostname, NetAddress * address, DNSFamily family = DNSFamily_Any );
 
 Socket NewUDPClient( NonBlockingBool nonblocking );

@@ -1036,7 +1036,7 @@ void InitRenderBackend( SDL_Window * window, bool vsync ) {
 	};
 
 	global_device.swapchain->setDevice( device );
-	global_device.swapchain->setPixelFormat( MTL::PixelFormatBGRA8Unorm ); // NOMERGE: hdr
+	global_device.swapchain->setPixelFormat( MTL::PixelFormatBGRA8Unorm_sRGB ); // NOMERGE: hdr
 	global_device.swapchain->setFramebufferOnly( true );
 
 	for( u32 i = 1; i <= MaxMSAA; i *= 2 ) {

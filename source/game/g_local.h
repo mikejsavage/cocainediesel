@@ -150,7 +150,6 @@ extern Cvar *g_teams_allow_uneven;
 
 extern Cvar *g_autorecord;
 extern Cvar *g_autorecord_maxdemos;
-extern Cvar *g_allow_spectator_voting;
 
 void G_Match_Ready( edict_t * ent );
 void G_Match_NotReady( edict_t * ent );

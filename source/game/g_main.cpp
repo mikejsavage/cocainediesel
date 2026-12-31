@@ -48,8 +48,6 @@ Cvar *g_antilag_timenudge;
 Cvar *g_autorecord;
 Cvar *g_autorecord_maxdemos;
 
-Cvar *g_allow_spectator_voting;
-
 static trace_t G_GS_Trace( Vec3 start, MinMax3 bounds, Vec3 end, int ignore, SolidBits solid_mask, int timeDelta ) {
 	edict_t * passent = NULL;
 	if( ignore >= 0 && ignore < MAX_EDICTS ) {
@@ -111,8 +109,6 @@ void G_Init( unsigned int framemsec ) {
 	g_antilag_maxtimedelta->modified = true;
 	g_antilag_timenudge = NewCvar( "g_antilag_timenudge", "0", CvarFlag_Archive );
 	g_antilag_timenudge->modified = true;
-
-	g_allow_spectator_voting = NewCvar( "g_allow_spectator_voting", "1", CvarFlag_Archive );
 
 	// flood control
 	g_floodprotection_messages = NewCvar( "g_floodprotection_messages", "4" );

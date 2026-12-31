@@ -24,7 +24,6 @@ game_locals_t game;
 gs_state_t server_gs;
 level_locals_t level;
 
-DamageType meansOfDeath;
 Vec3 knockbackOfDeath;
 int damageFlagsOfDeath;
 

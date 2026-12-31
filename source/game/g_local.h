@@ -379,7 +379,6 @@ void G_Client_UpdateActivity( gclient_t *client );
 void G_Client_InactivityRemove( gclient_t *client );
 void G_ClientRespawn( edict_t * self, bool ghost );
 score_stats_t * G_ClientGetStats( edict_t * ent );
-void G_ClientClearStats( edict_t * ent );
 void ClientThink( edict_t * ent, UserCommand *cmd, int timeDelta );
 void G_ClientThink( edict_t * ent );
 void G_CheckClientRespawnClick( edict_t * ent );

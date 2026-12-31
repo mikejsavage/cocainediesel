@@ -43,7 +43,6 @@ Cvar *g_inactivity_maxtime;
 Cvar *g_projectile_prestep;
 Cvar *g_numbots;
 Cvar *g_maxtimeouts;
-Cvar *g_antilag;
 Cvar *g_antilag_maxtimedelta;
 Cvar *g_antilag_timenudge;
 Cvar *g_autorecord;

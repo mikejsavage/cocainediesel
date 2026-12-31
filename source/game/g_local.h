@@ -554,7 +554,6 @@ struct client_levelreset_t {
 
 struct gclient_t {
 	SyncPlayerState ps;
-	int frags;
 
 	client_snapreset_t snap;
 	client_respawnreset_t resp;

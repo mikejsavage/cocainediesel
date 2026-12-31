@@ -273,7 +273,7 @@ void LoadAssets( TempAllocator * temp, Span< const char * > files, size_t skip )
 
 	size_t num_reads = 0;
 	for( const LoadAssetJob & job : jobs ) {
-		if( job.buffer.exists ) {
+		if( job.buffer.exists && job.buffer.value.n > 0 ) {
 			num_reads++;
 		}
 	}

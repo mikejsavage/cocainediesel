@@ -102,10 +102,7 @@ bool OSSocketSend( u64 handle, const void * data, size_t n, const sockaddr_stora
 				*sent = 0;
 				return true;
 			}
-			if( errno == ECONNRESET || errno == ENETUNREACH ) {
-				return false;
-			}
-			FatalErrno( "sendto" );
+			return false;
 		}
 
 		*sent = checked_cast< size_t >( ret );
@@ -127,10 +124,7 @@ bool OSSocketReceive( u64 handle, void * data, size_t n, sockaddr_storage * sour
 				*received = 0;
 				return true;
 			}
-			if( errno == ECONNRESET ) {
-				return false;
-			}
-			FatalErrno( "recvfrom" );
+			return false;
 		}
 
 		*received = checked_cast< size_t >( ret );

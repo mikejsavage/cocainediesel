@@ -106,10 +106,7 @@ bool OSSocketSend( u64 handle, const void * data, size_t n, const sockaddr_stora
 			*sent = 0;
 			return true;
 		}
-		if( error == WSAENETUNREACH || error == WSAENETRESET || error == WSAECONNABORTED || error == WSAECONNRESET || error == WSAEHOSTUNREACH ) {
-			return false;
-		}
-		FatalWSA( "sendto" );
+		return false;
 	}
 
 	*sent = checked_cast< size_t >( ret );
@@ -127,10 +124,7 @@ bool OSSocketReceive( u64 handle, void * data, size_t n, sockaddr_storage * sour
 			*received = 0;
 			return true;
 		}
-		if( error == WSAECONNABORTED || error == WSAECONNRESET ) {
-			return false;
-		}
-		FatalWSA( "recvfrom" );
+		return false;
 	}
 
 	*received = checked_cast< size_t >( ret );

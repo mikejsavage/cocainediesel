@@ -95,6 +95,7 @@ struct BindGroup {
 
 struct BackendTexture {
 	MTL::Texture * texture;
+	bool dedicated_allocation;
 };
 
 static MetalDevice global_device;
@@ -463,7 +464,7 @@ Opaque< BackendTexture > NewBackendTexture( GPUSlabAllocator * a, const TextureC
 
 	texture->setLabel( NSString( temp( "{}", config.name ) ) );
 
-	BackendTexture backend = { texture };
+	BackendTexture backend = { texture, config.dedicated_allocation };
 	if( config.data != NULL ) {
 		UploadTexture( config, backend );
 	}
@@ -1160,21 +1161,25 @@ size_t FrameSlot() {
 }
 
 template< typename T >
-static void UseGPUSlabAllocator( T * encoder, GPUSlabAllocator * a ) {
-	const GPUSlabAllocator::Slab * slab = a->slabs;
-	while( slab != NULL ) {
-		if( slab->capacity > 0 ) {
-			encoder->useHeap( allocations[ slab->buffer ].heap );
-		}
-		slab = slab->next;
-	}
-}
+static void UseResources( T * encoder ) {
+	TracyZoneScoped;
 
-template< typename T >
-static void UseAllocators( T * encoder ) {
-	// TODO: fix this! probably some shitty visitors? also need to use all dedicated alloc textures
-	// UseGPUSlabAllocator( encoder, &global_device.persistent_allocator );
-	// encoder->useResource( allocations[ global_device.temp_allocator.memory.allocation ].buffer, MTL::ResourceUsageRead | MTL::ResourceUsageWrite );
+	for( GPUAllocation allocation : allocations ) {
+		if( allocation.heap != NULL ) {
+			encoder->useHeap( allocation.heap );
+		}
+		else {
+			encoder->useResource( allocation.buffer, MTL::ResourceUsageRead | MTL::ResourceUsageWrite );
+		}
+	}
+
+	// TODO: meh perf
+	for( Texture texture : textures.span() ) {
+		const BackendTexture * backend = texture.backend.unwrap();
+		if( backend->dedicated_allocation ) {
+			encoder->useResource( backend->texture, MTL::ResourceUsageRead | MTL::ResourceUsageWrite );
+		}
+	}
 }
 
 Optional< Opaque< CommandBuffer > > NewRenderPass( const RenderPassConfig & config ) {
@@ -1273,7 +1278,7 @@ Optional< Opaque< CommandBuffer > > NewRenderPass( const RenderPassConfig & conf
 	}
 
 	MTL::RenderCommandEncoder * encoder = command_buffer->renderCommandEncoder( render_pass );
-	UseAllocators( encoder );
+	UseResources( encoder );
 	EncodeAndBindArgumentBuffer( encoder, &render_pipelines[ config.representative_shader ].render_pass_args, config.bindings, DescriptorSet_RenderPass );
 
 	encoder->setFrontFacingWinding( MTL::WindingCounterClockwise );
@@ -1302,7 +1307,7 @@ Opaque< CommandBuffer > NewComputePass( const ComputePassConfig & config ) {
 	command_buffer->encodeWait( global_device.pass_event, global_device.frame_counter * RenderPass_Count + config.pass );
 
 	MTL::ComputeCommandEncoder * encoder = command_buffer->computeCommandEncoder( compute_pass );
-	UseAllocators( encoder );
+	UseResources( encoder );
 
 	compute_pass->release();
 

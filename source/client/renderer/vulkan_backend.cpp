@@ -221,10 +221,12 @@ void DebugLabel( T handle, VkObjectType type, const char * name ) {
 	DebugLabel( global_device.device, handle, type, name );
 }
 
-static GPUAllocation GPUMalloc( size_t size, bool device_local, Optional< VkImage > dedicated_allocation_image = NONE ) {
+static GPUAllocation GPUMalloc( size_t size, bool device_local, Span< const char > label, Optional< VkImage > dedicated_allocation_image = NONE ) {
 	constexpr VkBufferUsageFlags common_flags = VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
 	constexpr VkBufferUsageFlags device_local_flags = common_flags | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 	constexpr VkBufferUsageFlags coherent_flags = common_flags | VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
+
+	TempAllocator temp = cls.frame_arena.temp();
 
 	const VkBufferCreateInfo buffer_info = {
 		.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
@@ -235,7 +237,7 @@ static GPUAllocation GPUMalloc( size_t size, bool device_local, Optional< VkImag
 
 	VkBuffer buffer;
 	VK_CHECK( vkCreateBuffer( global_device.device, &buffer_info, NULL, &buffer ) );
-	DebugLabel( buffer, VK_OBJECT_TYPE_BUFFER, "GPUMalloc buffer" );
+	DebugLabel( buffer, VK_OBJECT_TYPE_BUFFER, temp( "{}", label ) );
 
 	VkMemoryRequirements memory_requirements;
 	vkGetBufferMemoryRequirements( global_device.device, buffer, &memory_requirements );
@@ -1632,13 +1634,13 @@ static void Barrier( VkCommandBuffer command_buffer, VkImageMemoryBarrier2 barri
  * Staging buffer shit
  */
 
-PoolHandle< GPUAllocation > AllocateGPUMemory( size_t size ) {
-	return allocations.allocate( GPUMalloc( size, true ) );
+PoolHandle< GPUAllocation > AllocateGPUMemory( size_t size, Span< const char > label ) {
+	return allocations.allocate( GPUMalloc( size, true, label ) );
 }
 
 void ReallocateGPUMemory( Opaque< CommandBuffer > cmd_buf, PoolHandle< GPUAllocation > allocation, size_t old_size, size_t new_size ) {
 	GPUAllocation old_alloc = allocations[ allocation ];
-	GPUAllocation new_alloc = GPUMalloc( new_size, true );
+	GPUAllocation new_alloc = GPUMalloc( new_size, true, label );
 
 	VkBufferCopy copy = { .size = old_size };
 	vkCmdCopyBuffer( cmd_buf.unwrap()->buffer, old_alloc.buffer, new_alloc.buffer, 1, &copy );
@@ -1648,8 +1650,8 @@ void ReallocateGPUMemory( Opaque< CommandBuffer > cmd_buf, PoolHandle< GPUAlloca
 	GPUFree( old_alloc );
 }
 
-CoherentMemory AllocateCoherentMemory( size_t size ) {
-	PoolHandle< GPUAllocation > allocation = allocations.allocate( GPUMalloc( size, false ) );
+CoherentMemory AllocateCoherentMemory( size_t size, Span< const char > label ) {
+	PoolHandle< GPUAllocation > allocation = allocations.allocate( GPUMalloc( size, false, label ) );
 
 	void * mapped;
 	VK_CHECK( vkMapMemory( global_device.device, allocations[ allocation ].memory, 0, size, 0, &mapped ) );
@@ -2426,7 +2428,7 @@ Opaque< BackendTexture > NewBackendTexture( GPUSlabAllocator * a, const TextureC
 
 	Optional< GPUAllocation > dedicated_allocation = NONE;
 	if( config.dedicated_allocation ) {
-		dedicated_allocation = GPUMalloc( memory_requirements.size, true, image );
+		dedicated_allocation = GPUMalloc( memory_requirements.size, true, config.name, image );
 		VK_CHECK( vkBindImageMemory( global_device.device, image, dedicated_allocation->memory, 0 ) );
 	}
 	else {

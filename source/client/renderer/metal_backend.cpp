@@ -160,7 +160,7 @@ static Pool< BindGroup, MaxMaterials > bind_groups;
 static Pool< RenderPipeline, 128 > render_pipelines;
 static Pool< ComputePipeline, 128 > compute_pipelines;
 
-PoolHandle< GPUAllocation > AllocateGPUMemory( size_t size ) {
+PoolHandle< GPUAllocation > AllocateGPUMemory( size_t size, Span< const char > label ) {
 	MTL::ResourceOptions options = MTL::ResourceStorageModePrivate | MTL::ResourceHazardTrackingModeUntracked;
 
 	NS::UInteger allocation_size = global_device.device->heapBufferSizeAndAlign( size, options ).size;
@@ -175,6 +175,11 @@ PoolHandle< GPUAllocation > AllocateGPUMemory( size_t size ) {
 	MTL::Heap * heap = global_device.device->newHeap( descriptor );
 	MTL::Buffer * buffer = heap->newBuffer( size, options, 0 );
 
+	TempAllocator temp = cls.frame_arena.temp();
+	const NS::String * ns_label = NSString( temp( "{}", label ) );
+	heap->setLabel( ns_label );
+	buffer->setLabel( ns_label );
+
 	return allocations.allocate( GPUAllocation {
 		.heap = heap,
 		.buffer = buffer,
@@ -182,8 +187,11 @@ PoolHandle< GPUAllocation > AllocateGPUMemory( size_t size ) {
 	} );
 }
 
-CoherentMemory AllocateCoherentMemory( size_t size ) {
+CoherentMemory AllocateCoherentMemory( size_t size, Span< const char > label ) {
+	TempAllocator temp = cls.frame_arena.temp();
+
 	MTL::Buffer * buffer = global_device.device->newBuffer( size, MTL::ResourceStorageModeShared | MTL::ResourceHazardTrackingModeUntracked );
+	buffer->setLabel( NSString( temp( "{}", label ) ) );
 	return CoherentMemory {
 		.allocation = allocations.allocate( GPUAllocation {
 			.buffer = buffer,

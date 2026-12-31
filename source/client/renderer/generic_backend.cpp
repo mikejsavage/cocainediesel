@@ -39,7 +39,7 @@ static GPUArenaAllocator NewDeviceGPUArenaAllocator( size_t size, size_t min_ali
 	Assert( IsPowerOf2( min_alignment ) );
 
 	return GPUArenaAllocator {
-		.allocation = AllocateGPUMemory( size * MaxFramesInFlight ),
+		.allocation = AllocateGPUMemory( size * MaxFramesInFlight, "Device arena" ),
 		.min_alignment = min_alignment,
 		.capacity = size,
 	};
@@ -48,7 +48,7 @@ static GPUArenaAllocator NewDeviceGPUArenaAllocator( size_t size, size_t min_ali
 static CoherentGPUArenaAllocator NewCoherentGPUArenaAllocator( size_t size, size_t min_alignment ) {
 	Assert( IsPowerOf2( min_alignment ) );
 
-	CoherentMemory memory = AllocateCoherentMemory( size * MaxFramesInFlight );
+	CoherentMemory memory = AllocateCoherentMemory( size * MaxFramesInFlight, "Coherent arena" );
 	return CoherentGPUArenaAllocator {
 		.a = GPUArenaAllocator {
 			.allocation = memory.allocation,
@@ -70,7 +70,7 @@ void ClearGPUArenaAllocators() {
 }
 
 void InitGPUAllocators( size_t slab_size, size_t constant_buffer_alignment, size_t buffer_image_granularity ) {
-	staging_buffer = AllocateCoherentMemory( STAGING_BUFFER_CAPACITY );
+	staging_buffer = AllocateCoherentMemory( STAGING_BUFFER_CAPACITY, "Staging buffer" );
 	staging_buffer_cursor = 0;
 	staging_command_buffer = NewTransferCommandBuffer();
 
@@ -171,7 +171,7 @@ GPUBuffer NewBuffer( GPUSlabAllocator * a, Span< const char > label, size_t size
 
 		GPUSlabAllocator::Slab * new_slab = Alloc< GPUSlabAllocator::Slab >( sys_allocator );
 		*new_slab = GPUSlabAllocator::Slab {
-			.buffer = AllocateGPUMemory( a->slab_size ),
+			.buffer = AllocateGPUMemory( a->slab_size, "Slab" ),
 			.cursor = 0,
 			.capacity = a->slab_size,
 			.next = a->slabs,

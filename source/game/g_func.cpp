@@ -203,14 +203,12 @@ static void door_go_up( edict_t *self, edict_t *activator ) {
 static void door_use( edict_t *self, edict_t *other, edict_t *activator ) {
 	if( self->spawnflags & DOOR_TOGGLE ) {
 		if( self->moveinfo.state == STATE_UP || self->moveinfo.state == STATE_TOP ) {
-			self->message = NULL;
 			self->touch = NULL;
 			door_go_down( self );
 			return;
 		}
 	}
 
-	self->message = NULL;
 	self->touch = NULL;
 	door_go_up( self, activator );
 }

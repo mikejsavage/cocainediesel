@@ -98,8 +98,6 @@ static void Think_Delay( edict_t * ent ) {
 * If self.delay is set, a DelayedUse entity will be created that will actually
 * do the SUB_UseTargets after that many seconds have passed.
 *
-* Centerprints any self.message to the activator.
-*
 * Search for (string)targetname in all entities that
 * match (string)self.target and call their .use function
 *
@@ -118,21 +116,9 @@ void G_UseTargets( edict_t * ent, edict_t * activator ) {
 		if( !activator ) {
 			Com_Printf( "Think_Delay with no activator\n" );
 		}
-		t->message = ent->message;
 		t->target = ent->target;
 		t->killtarget = ent->killtarget;
 		return;
-	}
-
-	//
-	// print the message
-	//
-	if( ent->message ) {
-		G_CenterPrintMsg( activator, "%s", ent->message );
-
-		if( ent->sound != EMPTY_HASH ) {
-			G_Sound( activator, ent->sound );
-		}
 	}
 
 	//

@@ -628,8 +628,6 @@ struct edict_t {
 
 	int dmg;
 
-	const char * message;
-
 	int mass;
 	float gravity_scale;
 	float restitution;

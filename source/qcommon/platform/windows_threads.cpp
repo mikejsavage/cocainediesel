@@ -21,14 +21,13 @@ struct ThreadStartData {
 static DWORD WINAPI ThreadWrapper( void * data ) {
 	ThreadStartData * tsd = ( ThreadStartData * ) data;
 	tsd->callback( tsd->data );
-	delete tsd;
+	Free( sys_allocator, tsd );
 
 	return 0;
 }
 
 Opaque< Thread > NewThread( void ( *callback )( void * ), void * data ) {
-	// can't use sys_allocator because serverlist leaks its threads
-	ThreadStartData * tsd = new ThreadStartData;
+	ThreadStartData * tsd = Alloc< ThreadStartData >( sys_allocator );
 	tsd->callback = callback;
 	tsd->data = data;
 

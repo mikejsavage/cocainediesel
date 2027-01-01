@@ -4,6 +4,8 @@
 /build.ninja
 /source/qcommon/gitversion.h
 
+/*.exe
+/*.pdb
 /client
 /client-*
 /server
@@ -15,10 +17,13 @@
 /dieselfont
 /dieselfont-*
 
+/*.gputrace
+
 /livepp_shim.*
 /libs/LivePP
 
 /demos
+*.cddemo
 /maps/*.bak
 /maps/*.map
 /maps/*.prt
@@ -27,15 +32,3 @@
 
 .vs/
 .vscode/
-
-/*.asd
-/*.dll
-/*.so
-/*.exe
-/*.exp
-/*.ilk
-/*.lib
-/*.pdb
-/*.gputrace
-
-*.cddemo

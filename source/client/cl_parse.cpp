@@ -24,12 +24,11 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "qcommon/version.h"
 #include "qcommon/curl.h"
 
-struct DownloadInProgress {
+struct {
+	CurlRequest request;
 	Span< char > path;
 	DownloadCompleteCallback callback;
-};
-
-static DownloadInProgress download;
+} download;
 
 static void OnDownloadDone( int http_status, Span< const u8 > data ) {
 	Com_GGPrint( "Download {}: {} ({})", data.ptr != NULL ? "successful" : "failed", download.path, http_status );
@@ -53,14 +52,15 @@ bool CL_DownloadFile( Span< const char > filename, DownloadCompleteCallback call
 
 	Com_GGPrint( "Asking to download: {}", filename );
 
-	download = { };
-	download.path = CloneSpan( sys_allocator, filename );
-	download.callback = callback;
+	download = {
+		.path = CloneSpan( sys_allocator, filename ),
+		.callback = callback,
+	};
 
 	TempAllocator temp = cls.frame_arena.temp();
 
 	const char * url = temp( "{}/{}", cls.download_url, filename );
-	StartDownload( url, OnDownloadDone );
+	StartDownload( &download.request, url, OnDownloadDone );
 
 	Com_Printf( "Downloading %s\n", url );
 

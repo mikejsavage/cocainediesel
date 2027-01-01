@@ -2735,6 +2735,7 @@ void RenderBackendBeginFrame( bool vsync, int frames_to_capture ) {
 	{
 		TracyZoneScopedN( "vkResetCommandPool" );
 		VK_CHECK( vkResetCommandPool( global_device.device, global_device.command_pools[ FrameSlot() ].pool, 0 ) );
+		global_device.command_pools[ FrameSlot() ].num_used = 0;
 	}
 
 	if( !frame_static.minimized ) {

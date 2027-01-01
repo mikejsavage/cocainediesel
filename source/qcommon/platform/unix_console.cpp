@@ -23,7 +23,7 @@ Span< const char > Sys_ConsoleInput( char * buf, size_t n ) {
 		return { };
 	}
 
-	ssize_t len = read( 0, text, sizeof( text ) );
+	ssize_t len = read( 0, buf, n );
 	if( len == 0 ) { // eof
 		Com_Printf( "EOF from stdin, console input disabled...\n" );
 		stdin_active = false;

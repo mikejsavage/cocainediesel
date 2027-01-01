@@ -65,8 +65,9 @@ static void SVC_InfoResponse( const NetAddress & address, const Tokenized & args
 		}
 	}
 
-	u8 buf[ 512 ] = { 'i', 'n', 'f', 'o', '\0' }; // TODO: horrible
-	msg_t msg = NewMSGWriter( buf + 5, sizeof( buf ) - 5 );
+	u8 buf[ 512 ];
+	msg_t msg = NewMSGWriter( buf, sizeof( buf ) );
+	MSG_WriteString( &msg, "info" );
 	MSG_WriteUint64( &msg, Default( SpanToUnsigned( args.tokens[ 1 ], U64_MAX ), 0_u64 ) );
 	MSG_WriteString( &msg, Cvar_String( "sv_hostname" ) );
 	MSG_WriteString( &msg, sv.mapname );

@@ -8,7 +8,12 @@
 #include "qcommon/platform/windows_net_headers.h"
 
 #include "qcommon/base.h"
+#include "qcommon/array.h"
 #include "qcommon/platform/net.h"
+
+struct Socket {
+	SOCKET socket;
+};
 
 [[noreturn]] static void FatalWSA( const char * name ) {
 	int err = WSAGetLastError();
@@ -27,15 +32,6 @@
 	Fatal( "%s: %s (%d)", name, buf, err );
 }
 
-static u64 OSSocketToHandle( SOCKET socket ) {
-	return socket == -1 ? 0 : socket + 1;
-}
-
-static SOCKET HandleToOSSocket( u64 handle ) {
-	Assert( handle != 0 );
-	return checked_cast< SOCKET >( handle - 1 );
-}
-
 void InitNetworking() {
 	TracyZoneScoped;
 
@@ -51,7 +47,7 @@ void ShutdownNetworking() {
 	}
 }
 
-u64 OpenOSSocket( AddressFamily family, UDPOrTCP type, u16 port ) {
+Optional< Opaque< Socket > > OpenOSSocket( AddressFamily family, UDPOrTCP type, u16 port ) {
 	int first_arg = family == AddressFamily_IPv4 ? AF_INET : AF_INET6;
 	int second_arg = type == UDPOrTCP_UDP ? SOCK_DGRAM : SOCK_STREAM;
 	int third_arg = type == UDPOrTCP_UDP ? IPPROTO_UDP : IPPROTO_TCP;
@@ -61,11 +57,11 @@ u64 OpenOSSocket( AddressFamily family, UDPOrTCP type, u16 port ) {
 		FatalWSA( "socket" );
 	}
 
-	return OSSocketToHandle( s );
+	return Opaque( Socket { s } );
 }
 
-bool BindOSSocket( u64 handle, const sockaddr * address, int address_size ) {
-	if( bind( HandleToOSSocket( handle ), address, address_size ) == SOCKET_ERROR ) {
+bool BindOSSocket( Opaque< Socket > socket, const sockaddr * address, int address_size ) {
+	if( bind( socket.unwrap()->socket, address, address_size ) == SOCKET_ERROR ) {
 		if( WSAGetLastError() == WSAEADDRNOTAVAIL ) {
 			return false;
 		}
@@ -75,30 +71,28 @@ bool BindOSSocket( u64 handle, const sockaddr * address, int address_size ) {
 	return true;
 }
 
-void CloseOSSocket( u64 handle ) {
-	if( closesocket( HandleToOSSocket( handle ) ) == SOCKET_ERROR ) {
+void CloseOSSocket( Opaque< Socket > socket ) {
+	if( closesocket( socket.unwrap()->socket ) == SOCKET_ERROR ) {
 		FatalWSA( "closesocket" );
 	}
 }
 
-void OSSocketMakeNonblocking( u64 handle ) {
+void OSSocketMakeNonblocking( Opaque< Socket > socket ) {
 	u_long one = 1;
-	if( ioctlsocket( HandleToOSSocket( handle ), FIONBIO, &one ) == SOCKET_ERROR ) {
+	if( ioctlsocket( socket.unwrap()->socket, FIONBIO, &one ) == SOCKET_ERROR ) {
 		FatalWSA( "ioctlsocket" );
 	}
 }
 
-void OSSocketSetSockOptOne( u64 handle, int level, int opt ) {
+void OSSocketSetSockOptOne( Opaque< Socket > socket, int level, int opt ) {
 	int one = 1;
-	if( setsockopt( HandleToOSSocket( handle ), level, opt, ( char * ) &one, sizeof( one ) ) == SOCKET_ERROR ) {
+	if( setsockopt( socket.unwrap()->socket, level, opt, ( char * ) &one, sizeof( one ) ) == SOCKET_ERROR ) {
 		FatalWSA( "setsockopt" );
 	}
 }
 
-Optional< size_t > OSSocketSend( u64 handle, const void * data, size_t n, const sockaddr_storage * destination, size_t destination_size ) {
-	SOCKET socket = HandleToOSSocket( handle );
-
-	int ret = sendto( socket, ( const char * ) data, checked_cast< int >( n ), 0,
+Optional< size_t > OSSocketSend( Opaque< Socket > socket, const void * data, size_t n, const sockaddr_storage * destination, size_t destination_size ) {
+	int ret = sendto( socket.unwrap()->socket, ( const char * ) data, checked_cast< int >( n ), 0,
 		( const sockaddr * ) destination, checked_cast< int >( destination_size ) );
 	if( ret == SOCKET_ERROR ) {
 		int error = WSAGetLastError();
@@ -114,11 +108,9 @@ Optional< size_t > OSSocketSend( u64 handle, const void * data, size_t n, const 
 	return checked_cast< size_t >( ret );
 }
 
-Optional< size_t > OSSocketReceive( u64 handle, void * data, size_t n, sockaddr_storage * source ) {
-	SOCKET socket = HandleToOSSocket( handle );
-
+Optional< size_t > OSSocketReceive( Opaque< Socket > socket, void * data, size_t n, sockaddr_storage * source ) {
 	int source_size = sizeof( sockaddr_in6 );
-	int ret = recvfrom( socket, ( char * ) data, n, 0, ( sockaddr * ) source, &source_size );
+	int ret = recvfrom( socket.unwrap()->socket, ( char * ) data, n, 0, ( sockaddr * ) source, &source_size );
 	if( ret == SOCKET_ERROR ) {
 		int error = WSAGetLastError();
 		if( error == WSAEWOULDBLOCK ) {
@@ -133,83 +125,98 @@ Optional< size_t > OSSocketReceive( u64 handle, void * data, size_t n, sockaddr_
 	return checked_cast< size_t >( ret );
 }
 
-void OSSocketListen( u64 handle ) {
-	if( handle == 0 ) {
-		return;
-	}
-
-	SOCKET socket = HandleToOSSocket( handle );
-	if( listen( socket, 8 ) == SOCKET_ERROR ) {
+void OSSocketListen( Opaque< Socket > socket ) {
+	if( listen( socket.unwrap()->socket, 8 ) == SOCKET_ERROR ) {
 		FatalWSA( "listen" );
 	}
 }
 
-u64 OSSocketAccept( u64 handle, sockaddr_storage * address ) {
-	SOCKET socket = HandleToOSSocket( handle );
-
+Optional< Opaque< Socket > > OSSocketAccept( Opaque< Socket > socket, sockaddr_storage * address ) {
 	int address_size = sizeof( sockaddr_in6 );
-	SOCKET client = accept( socket, ( sockaddr * ) address, &address_size );
+	SOCKET client = accept( socket.unwrap()->socket, ( sockaddr * ) address, &address_size );
 	if( client == INVALID_SOCKET ) {
 		int error = WSAGetLastError();
 		if( error == WSAEWOULDBLOCK ) {
-			return 0;
+			return NONE;
 		}
 		FatalWSA( "accept" );
 	}
 
-	return OSSocketToHandle( client );
+	return Opaque( Socket { client } );
 }
 
-// TODO: use the proper windows api instead of select
-void WaitForSockets( TempAllocator * temp, const Socket * sockets, size_t num_sockets, s64 timeout_ms, WaitForSocketWriteableBool wait_for_writeable, WaitForSocketResult * results ) {
-	fd_set read_fds, write_fds;
-	FD_ZERO( &read_fds );
-	FD_ZERO( &write_fds );
-	for( size_t i = 0; i < num_sockets; i++ ) {
-		if( sockets[ i ].ipv4 != 0 ) {
-			FD_SET( HandleToOSSocket( sockets[ i ].ipv4 ), &read_fds );
-			FD_SET( HandleToOSSocket( sockets[ i ].ipv4 ), &write_fds );
-		}
-		if( sockets[ i ].ipv6 != 0 ) {
-			FD_SET( HandleToOSSocket( sockets[ i ].ipv6 ), &read_fds );
-			FD_SET( HandleToOSSocket( sockets[ i ].ipv6 ), &write_fds );
-		}
+void WaitForUDPServer( UDPSocket server, u32 timeout_ms ) {
+	BoundedDynamicArray< WSAPOLLFD, 2 > fds = { };
+	if( server.ipv4.exists ) {
+		fds.must_add( { server.ipv4->unwrap()->socket, POLLRDNORM } );
+	}
+	if( server.ipv6.exists ) {
+		fds.must_add( { server.ipv6->unwrap()->socket, POLLRDNORM } );
 	}
 
-	timeval timeout;
-	timeout.tv_sec = timeout_ms / 1000;
-	timeout.tv_usec = ( timeout_ms % 1000 ) * 1000;
-
-	fd_set * write_fds_ptr = wait_for_writeable ? &write_fds : NULL;
-	int ret = select( 0, &read_fds, write_fds_ptr, NULL, &timeout );
-	if( ret == SOCKET_ERROR ) {
-		FatalWSA( "select" );
-	}
-
-	if( results == NULL )
-		return;
-
-	for( size_t i = 0; i < num_sockets; i++ ) {
-		results[ i ] = { };
-
-		if( sockets[ i ].ipv4 != 0 ) {
-			if( FD_ISSET( HandleToOSSocket( sockets[ i ].ipv4 ), &read_fds ) ) {
-				results[ i ].readable = true;
-			}
-			if( FD_ISSET( HandleToOSSocket( sockets[ i ].ipv4 ), &write_fds ) ) {
-				results[ i ].writeable = true;
-			}
-		}
-
-		if( sockets[ i ].ipv6 != 0 ) {
-			if( FD_ISSET( HandleToOSSocket( sockets[ i ].ipv6 ), &read_fds ) ) {
-				results[ i ].readable = true;
-			}
-			if( FD_ISSET( HandleToOSSocket( sockets[ i ].ipv6 ), &write_fds ) ) {
-				results[ i ].writeable = true;
-			}
-		}
+	while( true ) {
+		int ret = WSAPoll( fds.ptr(), fds.size(), timeout_ms );
+		if( ret >= 0 )
+			break;
+		FatalErrno( "poll" );
 	}
 }
+
+void WaitForTCPServer(
+	TempAllocator * temp, Optional< u32 > timeout_ms, TCPServer server, bool * server_ready,
+	const TCPServerClient * clients, const bool * wait_for_read, size_t num_clients, bool * client_ready
+) {
+}
+// // TODO: use the proper windows api instead of select
+// void WaitForSockets( TempAllocator * temp, const Socket * sockets, size_t num_sockets, s64 timeout_ms, WaitForSocketWriteableBool wait_for_writeable, WaitForSocketResult * results ) {
+// 	fd_set read_fds, write_fds;
+// 	FD_ZERO( &read_fds );
+// 	FD_ZERO( &write_fds );
+// 	for( size_t i = 0; i < num_sockets; i++ ) {
+// 		if( sockets[ i ].ipv4 != 0 ) {
+// 			FD_SET( HandleToOSSocket( sockets[ i ].ipv4 ), &read_fds );
+// 			FD_SET( HandleToOSSocket( sockets[ i ].ipv4 ), &write_fds );
+// 		}
+// 		if( sockets[ i ].ipv6 != 0 ) {
+// 			FD_SET( HandleToOSSocket( sockets[ i ].ipv6 ), &read_fds );
+// 			FD_SET( HandleToOSSocket( sockets[ i ].ipv6 ), &write_fds );
+// 		}
+// 	}
+//
+// 	timeval timeout;
+// 	timeout.tv_sec = timeout_ms / 1000;
+// 	timeout.tv_usec = ( timeout_ms % 1000 ) * 1000;
+//
+// 	fd_set * write_fds_ptr = wait_for_writeable ? &write_fds : NULL;
+// 	int ret = select( 0, &read_fds, write_fds_ptr, NULL, &timeout );
+// 	if( ret == SOCKET_ERROR ) {
+// 		FatalWSA( "select" );
+// 	}
+//
+// 	if( results == NULL )
+// 		return;
+//
+// 	for( size_t i = 0; i < num_sockets; i++ ) {
+// 		results[ i ] = { };
+//
+// 		if( sockets[ i ].ipv4 != 0 ) {
+// 			if( FD_ISSET( HandleToOSSocket( sockets[ i ].ipv4 ), &read_fds ) ) {
+// 				results[ i ].readable = true;
+// 			}
+// 			if( FD_ISSET( HandleToOSSocket( sockets[ i ].ipv4 ), &write_fds ) ) {
+// 				results[ i ].writeable = true;
+// 			}
+// 		}
+//
+// 		if( sockets[ i ].ipv6 != 0 ) {
+// 			if( FD_ISSET( HandleToOSSocket( sockets[ i ].ipv6 ), &read_fds ) ) {
+// 				results[ i ].readable = true;
+// 			}
+// 			if( FD_ISSET( HandleToOSSocket( sockets[ i ].ipv6 ), &write_fds ) ) {
+// 				results[ i ].writeable = true;
+// 			}
+// 		}
+// 	}
+// }
 
 #endif // #if PLATFORM_WINDOWS

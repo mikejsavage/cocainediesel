@@ -12,12 +12,12 @@
 #include "qcommon/array.h"
 #include "qcommon/platform/net.h"
 
-void InitNetworking() { }
-void ShutdownNetworking() { }
-
 struct Socket {
 	int socket;
 };
+
+void InitNetworking() { }
+void ShutdownNetworking() { }
 
 Optional< Opaque< Socket > > OpenOSSocket( AddressFamily family, UDPOrTCP type, u16 port ) {
 	int s = socket(

@@ -3,23 +3,6 @@
 #include "qcommon/types.h"
 #include "qcommon/opaque.h"
 
-/*
- * new design:
- * struct IP;
- * struct IPAndPort;
- *
- * struct UDPSocket {
- *     Optional< Opaque< Socket > > ipv4, ipv6;
- * };
- *
- * struct TCPServer {
- * Optional< Opaque< Socket > > ipv4, ipv6;
- * };
- * struct TCPServerClient {
- * Opaque< Socket > socket;
- * };
- */
-
 enum AddressFamily {
 	AddressFamily_IPv4,
 	AddressFamily_IPv6,
@@ -61,7 +44,7 @@ bool operator!=( const IPAndPort & a, const IPAndPort & b );
 void format( FormatBuffer * fb, const IPAndPort & address, const FormatOpts & opts );
 
 struct Socket;
-template<> inline constexpr size_t OpaqueSize< Socket > = 4;
+template<> inline constexpr size_t OpaqueSize< Socket > = 8;
 template<> inline constexpr bool OpaqueCopyable< Socket > = true;
 
 struct UDPSocket {

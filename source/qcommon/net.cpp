@@ -163,11 +163,10 @@ static Optional< Opaque< Socket > > OpenSocket( AddressFamily family, UDPOrTCP t
 		OSSocketSetSockOptOne( socket.value, SOL_SOCKET, SO_REUSEADDR );
 	}
 
-	sockaddr_in address4 = {
-		.sin_family = AF_INET,
-		.sin_port = htons( port ),
-		.sin_addr = { .s_addr = htonl( INADDR_ANY ) },
-	};
+	sockaddr_in address4 = { };
+	address4.sin_family = AF_INET;
+	address4.sin_port = htons( port );
+	address4.sin_addr.s_addr = htonl( INADDR_ANY );
 
 	sockaddr_in6 address6 = {
 		.sin6_family = AF_INET6,

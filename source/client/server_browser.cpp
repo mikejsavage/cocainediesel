@@ -10,11 +10,13 @@
 
 static NonRAIIDynamicArray< ServerBrowserEntry > servers;
 static CurlRequest master_server_request;
+static bool master_server_request_in_flight;
 
 void InitServerBrowser() {
 	TracyZoneScoped;
 
 	servers.init( sys_allocator );
+	master_server_request_in_flight = false;
 }
 
 void ShutdownServerBrowser() {
@@ -43,6 +45,8 @@ static bool NonZero( IPv6 ipv6 ) {
 }
 
 static void HandleMasterServerResponse( int http_status, Span< const u8 > response ) {
+	master_server_request_in_flight = false;
+
 	if( http_status != 200 ) {
 		return;
 	}
@@ -54,7 +58,7 @@ static void HandleMasterServerResponse( int http_status, Span< const u8 > respon
 	Span< const MasterServerEntry > entries = response.cast< const MasterServerEntry >();
 
 	TempAllocator temp = cls.frame_arena.temp();
-	const char * query = temp( "info {}", cls.monotonicTime.flicks );
+	Span< const char > query = temp.sv( "info {}", cls.monotonicTime.flicks );
 	for( const MasterServerEntry & entry : entries ) {
 		Optional< NetAddress > address = NONE;
 		if( cls.socket.ipv4 != 0 && NonZero( entry.ipv4 ) ) {
@@ -73,7 +77,7 @@ static void HandleMasterServerResponse( int http_status, Span< const u8 > respon
 		}
 
 		if( address.exists ) {
-			Netchan_OutOfBandPrint( cls.socket, address.value, "%s", query );
+			Netchan_OutOfBand( cls.socket, address.value, query.ptr, query.n );
 		}
 	}
 }
@@ -85,25 +89,27 @@ void RefreshServerBrowser() {
 
 	// query LAN servers
 	{
-		const char * query = temp( "info {}", cls.monotonicTime.flicks );
+		Span< const char > query = temp.sv( "info {}", cls.monotonicTime.flicks );
 		NetAddress broadcast = GetBroadcastAddress( PORT_SERVER );
-		Netchan_OutOfBandPrint( cls.socket, broadcast, "%s", query );
+		Netchan_OutOfBand( cls.socket, broadcast, query.ptr, query.n );
 	}
 
 	// query master servers
 	const char * url = temp( "{}/bin?game={x}&version={x}", kMasterServerUrl, 1, APP_PROTOCOL_VERSION );
-	CancelDownload( &master_server_request ); // TODO: check it's in flight already
+	if( master_server_request_in_flight ) {
+		CancelDownload( &master_server_request );
+	}
 	StartDownload( &master_server_request, url, HandleMasterServerResponse );
 }
 
 void ParseServerInfo( msg_t * msg, const NetAddress & address ) {
 	Time request_time = { MSG_ReadUint64( msg ) };
-	const char * name = MSG_ReadString( msg );
-	const char * map = MSG_ReadString( msg );
+	Span< const char > name = MSG_ReadStringSpan( msg );
+	Span< const char > map = MSG_ReadStringSpan( msg );
 	u8 num_players = MSG_ReadUint8( msg );
 	u8 max_players = MSG_ReadUint8( msg );
 
-	if( msg->readcount != msg->cursize || strlen( name ) >= sizeof( &ServerBrowserEntry::name ) || strlen( map ) >= sizeof( &ServerBrowserEntry::map ) ) {
+	if( msg->readcount != msg->cursize || name.n >= sizeof( ServerBrowserEntry::name ) || map.n >= sizeof( ServerBrowserEntry::map ) ) {
 		return;
 	}
 
@@ -116,8 +122,8 @@ void ParseServerInfo( msg_t * msg, const NetAddress & address ) {
 		.max_players = max_players,
 	};
 
-	SafeStrCpy( server.name, name, sizeof( server.name ) );
-	SafeStrCpy( server.map, map, sizeof( server.map ) );
+	ggformat( server.name, sizeof( server.name ), "{}", name );
+	ggformat( server.map, sizeof( server.map ), "{}", map );
 
 	servers.add( server );
 }

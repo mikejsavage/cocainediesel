@@ -107,6 +107,7 @@ uint64_t MSG_ReadUintBase128( msg_t * msg );
 int64_t MSG_ReadIntBase128( msg_t * msg );
 const char * MSG_ReadString( msg_t * msg );
 const char * MSG_ReadStringLine( msg_t * msg );
+Span< const char > MSG_ReadStringSpan( msg_t * msg );
 void MSG_ReadDeltaUsercmd( msg_t * msg, const UserCommand * baseline, UserCommand * cmd );
 int MSG_ReadEntityNumber( msg_t * msg, bool * remove );
 void MSG_ReadDeltaEntity( msg_t * msg, const SyncEntityState * baseline, SyncEntityState * ent );
@@ -123,7 +124,7 @@ PROTOCOL
 ==============================================================
 */
 
-constexpr Span< const char > kMasterServerUrl = "localhost:27950";
+constexpr Span< const char > kMasterServerUrl = "master.cocainediesel.fun:27950";
 constexpr u16 PORT_SERVER = 44400;
 
 //=========================================

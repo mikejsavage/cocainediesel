@@ -31,7 +31,7 @@ void SV_InitMaster() {
 
 static void HeartbeatDone( int http_status, Span< const u8 > response ) {
 	if( http_status != 200 ) {
-		Com_Printf( S_COLOR_YELLOW "Heartbeat request failed (HTTP %d)\n", http_status );
+		Com_GGPrint( S_COLOR_YELLOW "Heartbeat request failed (HTTP {}): {}", http_status, response.cast< const char >() );
 	}
 }
 

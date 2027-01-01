@@ -88,7 +88,7 @@ void PumpCurl() {
 			request->done_callback( http_status, request->data.span() );
 		}
 		else {
-			request->done_callback( http_status, Span< const u8 >() );
+			request->done_callback( http_status, MakeSpan( curl_easy_strerror( msg->data.result ) ).cast< const u8 >() );
 		}
 
 		CancelDownload( request );

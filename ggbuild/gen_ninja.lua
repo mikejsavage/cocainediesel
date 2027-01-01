@@ -45,7 +45,7 @@ configs[ "windows-debug" ] = {
 	-- /FC (Full path of source code file in diagnostics)
 	cxxflags = "/MTd /Z7 /FC",
 	-- /FUNCTIONPADMIN /OPT:NOREF /OPT:NOICF are required for Live++
-	ldflags = "/NOLOGO /DEBUG:FULL /FUNCTIONPADMIN /OPT:NOREF /OPT:NOICF",
+	ldflags = "/NOLOGO /DEBUG:FULL /FUNCTIONPADMIN /OPT:NOREF /OPT:NOICF /INCREMENTAL:NO /NOIMPLIB",
 }
 configs[ "windows-release" ] = {
 	cxxflags = "/O2 /MT /DNDEBUG",

@@ -94,6 +94,7 @@ template< size_t N > bool operator!=( Span< const char > span, const char ( &str
 template< size_t N > bool operator!=( const char ( &str )[ N ], Span< const char > span ) { return !( span == str ); }
 
 const char * StrChr( Span< const char > str, char c );
+Optional< Span< const char > > StrChrSpan( Span< const char > str, char c );
 char * StrChr( Span< char > str, char c );
 const char * StrRChr( Span< const char > str, char c );
 

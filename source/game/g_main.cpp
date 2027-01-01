@@ -24,7 +24,6 @@ game_locals_t game;
 gs_state_t server_gs;
 level_locals_t level;
 
-DamageType meansOfDeath;
 Vec3 knockbackOfDeath;
 int damageFlagsOfDeath;
 
@@ -44,13 +43,10 @@ Cvar *g_inactivity_maxtime;
 Cvar *g_projectile_prestep;
 Cvar *g_numbots;
 Cvar *g_maxtimeouts;
-Cvar *g_antilag;
 Cvar *g_antilag_maxtimedelta;
 Cvar *g_antilag_timenudge;
 Cvar *g_autorecord;
 Cvar *g_autorecord_maxdemos;
-
-Cvar *g_allow_spectator_voting;
 
 static trace_t G_GS_Trace( Vec3 start, MinMax3 bounds, Vec3 end, int ignore, SolidBits solid_mask, int timeDelta ) {
 	edict_t * passent = NULL;
@@ -113,8 +109,6 @@ void G_Init( unsigned int framemsec ) {
 	g_antilag_maxtimedelta->modified = true;
 	g_antilag_timenudge = NewCvar( "g_antilag_timenudge", "0", CvarFlag_Archive );
 	g_antilag_timenudge->modified = true;
-
-	g_allow_spectator_voting = NewCvar( "g_allow_spectator_voting", "1", CvarFlag_Archive );
 
 	// flood control
 	g_floodprotection_messages = NewCvar( "g_floodprotection_messages", "4" );

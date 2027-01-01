@@ -319,10 +319,11 @@ bool Qcommon_Frame( unsigned int realMsec ) {
 	if( is_dedicated_server ) {
 		// execute commands from stdin
 		while( true ) {
-			const char * s = Sys_ConsoleInput();
-			if( s == NULL )
+			char buf[ 1024 ];
+			Span< const char > s = Sys_ConsoleInput( buf, sizeof( buf ) );
+			if( s == "" )
 				break;
-			Cmd_ExecuteLine( sys_allocator, MakeSpan( s ), true );
+			Cmd_ExecuteLine( sys_allocator, s, true );
 		}
 	}
 

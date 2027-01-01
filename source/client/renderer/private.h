@@ -73,8 +73,8 @@ struct CoherentGPUArenaAllocator {
 
 GPUBuffer NewBuffer( GPUSlabAllocator * a, Span< const char > label, size_t size, size_t alignment, bool texture, const void * data = NULL );
 
-PoolHandle< GPUAllocation > AllocateGPUMemory( size_t size );
-CoherentMemory AllocateCoherentMemory( size_t size );
+PoolHandle< GPUAllocation > AllocateGPUMemory( size_t size, Span< const char > label );
+CoherentMemory AllocateCoherentMemory( size_t size, Span< const char > label );
 
 /*
  * Textures

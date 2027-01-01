@@ -5,98 +5,69 @@
 #include "qcommon/platform/windows_mini_windows_h.h"
 
 #include "qcommon/types.h"
-#include "qcommon/qcommon.h"
+#include "qcommon/array.h"
 
-static HANDLE hinput = NULL;
-static HANDLE houtput = NULL;
+Span< const char > Sys_ConsoleInput( char * buf, size_t n ) {
+	static BoundedDynamicArray< WCHAR, 256 > text = { };
+	Assert( n >= text.capacity() );
 
-#define MAX_CONSOLETEXT 256
-static char console_text[MAX_CONSOLETEXT];
-static int console_textlen;
+	HANDLE input = GetStdHandle( STD_INPUT_HANDLE );
+	HANDLE output = GetStdHandle( STD_OUTPUT_HANDLE );
 
-static char *OEM_to_utf8( const char *str ) {
-	WCHAR wstr[MAX_CONSOLETEXT];
-	static char utf8str[MAX_CONSOLETEXT * 4]; /* longest valid utf8 sequence is 4 bytes */
-
-	MultiByteToWideChar( CP_OEMCP, 0, str, -1, wstr, sizeof( wstr ) / sizeof( WCHAR ) );
-	wstr[sizeof( wstr ) / sizeof( wstr[0] ) - 1] = 0;
-	WideCharToMultiByte( CP_UTF8, 0, wstr, -1, utf8str, sizeof( utf8str ), NULL, NULL );
-	utf8str[sizeof( utf8str ) - 1] = 0;
-
-	return utf8str;
-}
-
-const char *Sys_ConsoleInput() {
-	INPUT_RECORD rec;
-	int ch;
-	DWORD dummy;
-	DWORD numread, numevents;
-
-	if( !is_dedicated_server ) {
-		return NULL;
-	}
-
-	if( !hinput ) {
-		hinput = GetStdHandle( STD_INPUT_HANDLE );
-	}
-	if( !houtput ) {
-		houtput = GetStdHandle( STD_OUTPUT_HANDLE );
+	if( input == NULL || output == NULL ) {
+		return { };
 	}
 
 	while( true ) {
-		if( !GetNumberOfConsoleInputEvents( hinput, &numevents ) ) {
+		DWORD events;
+		if( !GetNumberOfConsoleInputEvents( input, &events ) ) {
 			FatalGLE( "GetNumberOfConsoleInputEvents" );
 		}
-
-		if( numevents <= 0 ) {
+		if( events == 0 ) {
 			break;
 		}
 
-		if( !ReadConsoleInput( hinput, &rec, 1, &numread ) ) {
+		INPUT_RECORD rec;
+		DWORD num_read;
+		if( !ReadConsoleInput( input, &rec, 1, &num_read ) ) {
 			FatalGLE( "ReadConsoleInput" );
 		}
-
-		if( numread != 1 ) {
-			FatalGLE( "ReadConsoleInput numread" );
+		if( num_read != 1 ) {
+			FatalGLE( "ReadConsoleInput num_read" );
 		}
 
-		if( rec.EventType == KEY_EVENT ) {
-			if( !rec.Event.KeyEvent.bKeyDown ) {
-				ch = rec.Event.KeyEvent.uChar.AsciiChar;
+		if( rec.EventType != KEY_EVENT || !rec.Event.KeyEvent.bKeyDown ) {
+			continue;
+		}
 
-				switch( ch ) {
-					case '\r':
-						WriteFile( houtput, "\r\n", 2, &dummy, NULL );
-
-						if( console_textlen ) {
-							console_text[console_textlen] = 0;
-							console_textlen = 0;
-							return OEM_to_utf8( console_text );
-						}
-						break;
-
-					case '\b':
-						if( console_textlen ) {
-							console_textlen--;
-							WriteFile( houtput, "\b \b", 3, &dummy, NULL );
-						}
-						break;
-
-					default:
-						if( ( unsigned char )ch >= ' ' ) {
-							if( console_textlen < sizeof( console_text ) - 2 ) {
-								WriteFile( houtput, &ch, 1, &dummy, NULL );
-								console_text[console_textlen] = ch;
-								console_textlen++;
-							}
-						}
-						break;
+		WCHAR ch = rec.Event.KeyEvent.uChar.UnicodeChar;
+		DWORD written;
+		switch( ch ) {
+			case L'\r':
+				WriteConsoleW( output, L"\r\n", 2, &written, NULL );
+				if( text.size() > 0 ) {
+					int converted = WideCharToMultiByte( CP_UTF8, 0, text.ptr(), text.size(), buf, n, NULL, NULL );
+					text.clear();
+					return Span< const char >( buf, converted );
 				}
-			}
+				break;
+
+			case VK_BACK:
+				if( text.size() > 0 ) {
+					text.pop();
+					WriteConsoleW( output, L"\b \b", 3, &written, NULL );
+				}
+				break;
+
+			default:
+				if( ch >= L' ' && text.add( ch ) ) {
+					WriteConsoleW( output, &ch, 1, &written, NULL );
+				}
+				break;
 		}
 	}
 
-	return NULL;
+	return { };
 }
 
 #endif // #if PLATFORM_WINDOWS

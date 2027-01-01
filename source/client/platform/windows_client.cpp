@@ -27,6 +27,8 @@ void InitClientPlatform() {
 	}
 }
 
+void ShutdownClientPlatform() { }
+
 void ShowErrorMessage( const char * msg, const char * file, int line ) {
 #if NDEBUG
 	MessageBoxA( NULL, msg, "Error", MB_OK );

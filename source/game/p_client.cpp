@@ -243,14 +243,6 @@ score_stats_t * G_ClientGetStats( edict_t * ent ) {
 	return &ent->r.client->level.stats;
 }
 
-void G_ClientClearStats( edict_t * ent ) {
-	if( !ent || !ent->r.client ) {
-		return;
-	}
-
-	memset( G_ClientGetStats( ent ), 0, sizeof( score_stats_t ) );
-}
-
 void G_ClientRespawn( edict_t *self, bool ghost ) {
 	GT_CallPlayerRespawning( self );
 

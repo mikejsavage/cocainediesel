@@ -150,7 +150,6 @@ extern Cvar *g_teams_allow_uneven;
 
 extern Cvar *g_autorecord;
 extern Cvar *g_autorecord_maxdemos;
-extern Cvar *g_allow_spectator_voting;
 
 void G_Match_Ready( edict_t * ent );
 void G_Match_NotReady( edict_t * ent );
@@ -379,7 +378,6 @@ void G_Client_UpdateActivity( gclient_t *client );
 void G_Client_InactivityRemove( gclient_t *client );
 void G_ClientRespawn( edict_t * self, bool ghost );
 score_stats_t * G_ClientGetStats( edict_t * ent );
-void G_ClientClearStats( edict_t * ent );
 void ClientThink( edict_t * ent, UserCommand *cmd, int timeDelta );
 void G_ClientThink( edict_t * ent );
 void G_CheckClientRespawnClick( edict_t * ent );
@@ -554,7 +552,6 @@ struct client_levelreset_t {
 
 struct gclient_t {
 	SyncPlayerState ps;
-	int frags;
 
 	client_snapreset_t snap;
 	client_respawnreset_t resp;
@@ -628,8 +625,6 @@ struct edict_t {
 	projectileinfo_t projectileInfo;    // specific for projectiles
 
 	int dmg;
-
-	const char * message;
 
 	int mass;
 	float gravity_scale;

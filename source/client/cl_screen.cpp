@@ -299,7 +299,7 @@ void SCR_UpdateScreen() {
 			.pass = RenderPass_Menus,
 			.color_targets = {
 				RenderPassConfig::ColorTarget {
-					.texture = targets.resolved_color0,
+					.texture = explicit_srgb ? Optional( targets.resolved_color0 ) : NONE,
 					.load = LoadOp_Clear,
 					.clear = black.linear,
 				},

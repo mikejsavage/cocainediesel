@@ -24,7 +24,7 @@ static int HandleToOSSocket( u64 handle ) {
 	return checked_cast< int >( handle - 1 );
 }
 
-u64 OpenOSSocket( AddressFamily family, UDPOrTCP type, u16 port ) {
+u64 OpenOSSocket( AddressFamily family, UDPOrTCP type ) {
 	int first_arg = family == AddressFamily_IPv4 ? AF_INET : AF_INET6;
 	int second_arg = type == UDPOrTCP_UDP ? SOCK_DGRAM : SOCK_STREAM;
 	int third_arg = type == UDPOrTCP_UDP ? IPPROTO_UDP : IPPROTO_TCP;
@@ -102,10 +102,7 @@ bool OSSocketSend( u64 handle, const void * data, size_t n, const sockaddr_stora
 				*sent = 0;
 				return true;
 			}
-			if( errno == ECONNRESET || errno == ENETUNREACH ) {
-				return false;
-			}
-			FatalErrno( "sendto" );
+			return false;
 		}
 
 		*sent = checked_cast< size_t >( ret );
@@ -127,10 +124,7 @@ bool OSSocketReceive( u64 handle, void * data, size_t n, sockaddr_storage * sour
 				*received = 0;
 				return true;
 			}
-			if( errno == ECONNRESET ) {
-				return false;
-			}
-			FatalErrno( "recvfrom" );
+			return false;
 		}
 
 		*received = checked_cast< size_t >( ret );

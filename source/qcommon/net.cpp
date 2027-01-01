@@ -93,28 +93,6 @@ void format( FormatBuffer * fb, const NetAddress & address, const FormatOpts & o
 	format( fb, buf, opts );
 }
 
-Span< const char > SplitIntoHostnameAndPort( Span< const char > str, u16 * port ) {
-	*port = 0;
-
-	bool is_portless_ipv6 = false;
-	if( str[ 0 ] != '[' ) {
-		const char * first_colon = StrChr( str, ':' );
-		if( first_colon != NULL ) {
-			Span< const char > after_first_colon = str + ( first_colon - str.ptr ) + 1;
-			const char * second_colon = StrChr( after_first_colon, ':' );
-			is_portless_ipv6 = second_colon != NULL;
-		}
-	}
-
-	const char * last_colon = StrRChr( str, ':' );
-	if( last_colon == NULL || is_portless_ipv6 ) {
-		return str;
-	}
-
-	*port = Default( SpanToUnsigned< u16 >( str.slice( last_colon - str.ptr + 1, str.n ) ), u16( 0 ) );
-	return str.slice( 0, last_colon - str.ptr );
-}
-
 bool DNS( const char * hostname, NetAddress * address, DNSFamily family ) {
 	struct addrinfo hints = { };
 	hints.ai_flags = AI_ADDRCONFIG;
@@ -138,7 +116,7 @@ bool DNS( const char * hostname, NetAddress * address, DNSFamily family ) {
 }
 
 static u64 OpenSocket( AddressFamily family, UDPOrTCP type, NonBlockingBool nonblocking, u16 port, const char * device = NULL ) {
-	u64 handle = OpenOSSocket( family, type, port );
+	u64 handle = OpenOSSocket( family, type );
 	if( handle == 0 ) {
 		return 0;
 	}

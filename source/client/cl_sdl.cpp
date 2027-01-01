@@ -12,7 +12,6 @@
 #include "imgui/imgui_internal.h"
 #include "imgui/imgui_impl_sdl3.h"
 
-
 #define SDL_MAIN_USE_CALLBACKS
 #include "sdl/SDL3/SDL_audio.h"
 #include "sdl/SDL3/SDL_events.h"
@@ -261,11 +260,11 @@ static void OnWindowResizedOrMoved( const SDL_WindowEvent & e ) {
 		Cvar_Set( "vid_mode", temp.sv( "{}", GetWindowMode() ) );
 		vid_mode->modified = false;
 	}
+}
 
-	if( e.type == SDL_EVENT_WINDOW_RESIZED ) {
-		framebuffer_width = e.data1;
-		framebuffer_height = e.data2;
-	}
+static void OnFramebufferResized( const SDL_WindowEvent & e ) {
+	framebuffer_width = e.data1;
+	framebuffer_height = e.data2;
 }
 
 static void InputFrame() {
@@ -418,9 +417,14 @@ SDL_AppResult SDL_AppEvent( void * appstate, SDL_Event * event ) {
 			OnScroll( event->wheel );
 			break;
 
-		case SDL_EVENT_WINDOW_RESIZED:
 		case SDL_EVENT_WINDOW_MOVED:
+		case SDL_EVENT_WINDOW_RESIZED:
 			OnWindowResizedOrMoved( event->window );
+			break;
+
+		case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED:
+			if( event->window.data1 == 0 ) Breakpoint();
+			OnFramebufferResized( event->window );
 			break;
 
 		case SDL_EVENT_WINDOW_MINIMIZED:

@@ -234,12 +234,6 @@ static edict_t * GenEntity( edict_t * owner, Vec3 pos, EulerDegrees3 angles, int
 	return ent;
 }
 
-struct FireProjectileConfig {
-	edict_t * owner;
-	Vec3 start;
-	EulerDegrees3 angles;
-};
-
 static edict_t * FireProjectile(
 	edict_t * owner,
 	Vec3 start, EulerDegrees3 angles,

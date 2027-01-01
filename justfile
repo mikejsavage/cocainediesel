@@ -10,7 +10,7 @@ release: (_build "release")
 clean: (_clean "") (_clean "asan") (_clean "tsan") (_clean "bench") (_clean "release")
 	@rm -f source/qcommon/gitversion.h
 	@rm -rf build release
-	@rm -f -- *.exp *.ilk *.ilp *.lib *.pdb
+	@rm -f -- *.pdb
 	@rm -f build.ninja
 
 dieselfont_ext := if windows == "true" { ".exe" } else { "" }

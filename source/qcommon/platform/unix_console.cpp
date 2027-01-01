@@ -10,42 +10,31 @@
 
 static bool stdin_active = true;
 
-const char * Sys_ConsoleInput() {
-	static char text[256];
-	int len;
-	fd_set fdset;
-	struct timeval timeout;
-
-	if( !is_dedicated_server ) {
-		return NULL;
-	}
-
+Span< const char > Sys_ConsoleInput( char * buf, size_t n ) {
 	if( !stdin_active ) {
-		return NULL;
+		return { };
 	}
 
+	fd_set fdset;
 	FD_ZERO( &fdset );
 	FD_SET( 0, &fdset ); // stdin
-	timeout.tv_sec = 0;
-	timeout.tv_usec = 0;
-	if( select( 1, &fdset, NULL, NULL, &timeout ) == -1 || !FD_ISSET( 0, &fdset ) ) {
-		return NULL;
+	struct timeval no_timeout = { };
+	if( select( 1, &fdset, NULL, NULL, &no_timeout ) == -1 || !FD_ISSET( 0, &fdset ) ) {
+		return { };
 	}
 
-	len = read( 0, text, sizeof( text ) );
-	if( len == 0 ) { // eof!
+	ssize_t len = read( 0, text, sizeof( text ) );
+	if( len == 0 ) { // eof
 		Com_Printf( "EOF from stdin, console input disabled...\n" );
 		stdin_active = false;
-		return NULL;
+		return { };
 	}
 
-	if( len < 1 ) {
-		return NULL;
+	if( len < 0 ) {
+		return { };
 	}
 
-	text[len - 1] = 0; // rip off the /n and terminate
-
-	return text;
+	return Span< const char >( buf, len );
 }
 
 #endif // #if PLATFORM_UNIX

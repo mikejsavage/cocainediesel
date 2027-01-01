@@ -223,7 +223,7 @@ void ShowErrorMessage( const char * msg, const char * file, int line );
 int64_t Sys_Milliseconds();
 void Sys_Sleep( unsigned int millis );
 
-const char * Sys_ConsoleInput();
+Span< const char > Sys_ConsoleInput( char * buf, size_t n );
 
 /*
 ==============================================================

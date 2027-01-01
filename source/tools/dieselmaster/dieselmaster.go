@@ -42,7 +42,7 @@ func ipToString( ip netip.AddrPort ) string {
 	return ip.String()
 }
 
-func getJson( w http.ResponseWriter, r *http.Request ) {
+func serversJson( w http.ResponseWriter, r *http.Request ) {
 	mutex.Lock()
 	defer mutex.Unlock()
 
@@ -60,7 +60,16 @@ func getJson( w http.ResponseWriter, r *http.Request ) {
 	json.NewEncoder( w ).Encode( res )
 }
 
-func get( w http.ResponseWriter, r *http.Request ) {
+func ipToBytes( ip netip.Addr, n int ) []byte {
+	if ip.IsValid() {
+		return ip.AsSlice()
+	}
+
+	var zero [16]byte
+	return zero[:n]
+}
+
+func serversBinary( w http.ResponseWriter, r *http.Request ) {
 	q := r.URL.Query()
 	game, err1 := strconv.ParseUint( q.Get( "game" ), 16, 8 )
 	version, err2 := strconv.ParseUint( q.Get( "version" ), 16, 32 )
@@ -75,9 +84,9 @@ func get( w http.ResponseWriter, r *http.Request ) {
 	var b bytes.Buffer
 	for _, server := range servers {
 		if server.GameID == uint8( game ) && server.GameVersion == uint32( version ) {
-			b.Write( server.IPv4.Addr().AsSlice() )
+			b.Write( ipToBytes( server.IPv4.Addr(), 4 ) )
 			binary.Write( &b, binary.LittleEndian, server.IPv4.Port() )
-			b.Write( server.IPv6.Addr().AsSlice() )
+			b.Write( ipToBytes( server.IPv6.Addr(), 16 ) )
 			binary.Write( &b, binary.LittleEndian, server.IPv6.Port() )
 		}
 	}
@@ -142,8 +151,8 @@ func main() {
 	}()
 
 	mux := http.NewServeMux()
-	mux.HandleFunc( "GET /", getJson )
-	mux.HandleFunc( "GET /bin", get )
+	mux.HandleFunc( "GET /", serversJson )
+	mux.HandleFunc( "GET /bin", serversBinary )
 	mux.HandleFunc( "GET /heartbeat", heartbeat )
 
 	http_server := &http.Server {

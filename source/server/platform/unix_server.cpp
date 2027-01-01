@@ -20,8 +20,7 @@ static void ShutdownSignal( int sig ) {
 }
 
 static void QuitOnSignal( int sig ) {
-	struct sigaction sa = { };
-	sa.sa_handler = ShutdownSignal;
+	struct sigaction sa = { .sa_handler = ShutdownSignal };
 	sigaction( sig, &sa, NULL );
 }
 

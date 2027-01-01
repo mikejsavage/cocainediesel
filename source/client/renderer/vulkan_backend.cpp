@@ -235,12 +235,13 @@ static GPUAllocation GPUMalloc( size_t size, bool device_local, Span< const char
 		.sharingMode = VK_SHARING_MODE_EXCLUSIVE,
 	};
 
-	VkBuffer buffer;
-	VK_CHECK( vkCreateBuffer( global_device.device, &buffer_info, NULL, &buffer ) );
-	DebugLabel( buffer, VK_OBJECT_TYPE_BUFFER, temp( "{}", label ) );
+	const VkDeviceBufferMemoryRequirements buffer_memory_requirements = {
+		.sType = VK_STRUCTURE_TYPE_DEVICE_BUFFER_MEMORY_REQUIREMENTS,
+		.pCreateInfo = &buffer_info,
+	};
 
-	VkMemoryRequirements memory_requirements;
-	vkGetBufferMemoryRequirements( global_device.device, buffer, &memory_requirements );
+	VkMemoryRequirements2 memory_requirements = { .sType = VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2 };
+	vkGetDeviceBufferMemoryRequirements( global_device.device, &buffer_memory_requirements, &memory_requirements );
 
 	const VkMemoryDedicatedAllocateInfo dedicated_alloc_info = {
 		.sType = VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO,
@@ -256,12 +257,20 @@ static GPUAllocation GPUMalloc( size_t size, bool device_local, Span< const char
 	const VkMemoryAllocateInfo alloc_info = {
 		.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
 		.pNext = &alloc_flags,
-		.allocationSize = memory_requirements.size,
+		.allocationSize = dedicated_allocation_image.exists ? size : memory_requirements.memoryRequirements.size,
 		.memoryTypeIndex = device_local ? global_device.device_local_memory_type : global_device.coherent_memory_type,
 	};
 
 	VkDeviceMemory memory;
 	VK_CHECK( vkAllocateMemory( global_device.device, &alloc_info, NULL, &memory ) );
+
+	if( dedicated_allocation_image.exists ) {
+		return GPUAllocation { .memory = memory };
+	}
+
+	VkBuffer buffer;
+	VK_CHECK( vkCreateBuffer( global_device.device, &buffer_info, NULL, &buffer ) );
+	DebugLabel( buffer, VK_OBJECT_TYPE_BUFFER, "GPUMalloc buffer" );
 	VK_CHECK( vkBindBufferMemory( global_device.device, buffer, memory, 0 ) );
 
 	VkBufferDeviceAddressInfo address_info = {
@@ -278,7 +287,9 @@ static GPUAllocation GPUMalloc( size_t size, bool device_local, Span< const char
 }
 
 static void GPUFree( GPUAllocation allocation ) {
-	vkDestroyBuffer( global_device.device, allocation.buffer, NULL );
+	if( allocation.buffer != VK_NULL_HANDLE ) {
+		vkDestroyBuffer( global_device.device, allocation.buffer, NULL );
+	}
 	vkFreeMemory( global_device.device, allocation.memory, NULL );
 }
 
@@ -2423,16 +2434,24 @@ Opaque< BackendTexture > NewBackendTexture( GPUSlabAllocator * a, const TextureC
 	VK_CHECK( vkCreateImage( global_device.device, &image_info, NULL, &image ) );
 	DebugLabel( image, VK_OBJECT_TYPE_IMAGE, temp( "{}", config.name ) );
 
-	VkMemoryRequirements memory_requirements;
-	vkGetImageMemoryRequirements( global_device.device, image, &memory_requirements );
+	VkMemoryDedicatedRequirements dedicated_requirements = { .sType = VK_STRUCTURE_TYPE_MEMORY_DEDICATED_REQUIREMENTS_KHR };
+	VkMemoryRequirements2 memory_requirements = {
+		.sType = VK_STRUCTURE_TYPE_MEMORY_REQUIREMENTS_2,
+		.pNext = &dedicated_requirements,
+	};
+	VkImageMemoryRequirementsInfo2 requirements_info = {
+		.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_REQUIREMENTS_INFO_2,
+		.image = image
+	};
+	vkGetImageMemoryRequirements2( global_device.device, &requirements_info, &memory_requirements );
 
 	Optional< GPUAllocation > dedicated_allocation = NONE;
 	if( config.dedicated_allocation ) {
-		dedicated_allocation = GPUMalloc( memory_requirements.size, true, config.name, image );
+		dedicated_allocation = GPUMalloc( memory_requirements.memoryRequirements.size, true, config.name, image );
 		VK_CHECK( vkBindImageMemory( global_device.device, image, dedicated_allocation->memory, 0 ) );
 	}
 	else {
-		GPUBuffer alloc = NewBuffer( a, "{}", memory_requirements.size, memory_requirements.alignment, true );
+		GPUBuffer alloc = NewBuffer( a, "{}", memory_requirements.memoryRequirements.size, memory_requirements.memoryRequirements.alignment, true );
 		VK_CHECK( vkBindImageMemory( global_device.device, image, allocations[ alloc.allocation ].memory, alloc.offset ) );
 	}
 

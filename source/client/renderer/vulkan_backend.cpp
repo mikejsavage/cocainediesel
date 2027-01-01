@@ -1638,7 +1638,7 @@ PoolHandle< GPUAllocation > AllocateGPUMemory( size_t size, Span< const char > l
 	return allocations.allocate( GPUMalloc( size, true, label ) );
 }
 
-void ReallocateGPUMemory( Opaque< CommandBuffer > cmd_buf, PoolHandle< GPUAllocation > allocation, size_t old_size, size_t new_size ) {
+void ReallocateGPUMemory( Opaque< CommandBuffer > cmd_buf, PoolHandle< GPUAllocation > allocation, size_t old_size, size_t new_size, Span< const char > label ) {
 	GPUAllocation old_alloc = allocations[ allocation ];
 	GPUAllocation new_alloc = GPUMalloc( new_size, true, label );
 

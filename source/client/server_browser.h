@@ -5,12 +5,11 @@
 
 struct ServerBrowserEntry {
 	NetAddress address;
-	u64 id;
 	char name[ 128 ];
 	char map[ 64 ];
-	int ping;
-	int num_players;
-	int max_players;
+	u16 ping;
+	u8 num_players;
+	u8 max_players;
 };
 
 void InitServerBrowser();
@@ -19,8 +18,5 @@ void ShutdownServerBrowser();
 Span< const ServerBrowserEntry > GetServerBrowserEntries();
 void RefreshServerBrowser();
 
-void ServerBrowserFrame();
-
 struct msg_t;
-void ParseMasterServerResponse( msg_t * msg, bool allow_ipv6 );
-void ParseGameServerResponse( msg_t * msg, const NetAddress & address );
+void ParseServerInfo( msg_t * msg, const NetAddress & address );

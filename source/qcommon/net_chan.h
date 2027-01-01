@@ -38,4 +38,5 @@ bool Netchan_TransmitNextFragment( Socket socket, netchan_t * chan );
 void Netchan_CompressMessage( msg_t * msg );
 bool Netchan_DecompressMessage( msg_t * msg );
 
+void Netchan_OutOfBand( Socket socket, const NetAddress & address, const void * data, size_t length );
 [[gnu::format( printf, 3, 4 )]] void Netchan_OutOfBandPrint( Socket socket, const NetAddress & address, const char * format, ... );

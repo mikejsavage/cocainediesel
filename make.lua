@@ -140,9 +140,11 @@ bin( "server", {
 		"picohttpparser",
 		"tracy",
 		"zstd",
+		platform_curl_libs,
 	},
 
 	windows_ldflags = "ole32.lib ws2_32.lib crypt32.lib shell32.lib user32.lib advapi32.lib",
+	macos_ldflags = "-lcurl",
 	linux_ldflags = "-lm -lpthread",
 } )
 

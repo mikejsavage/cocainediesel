@@ -67,8 +67,6 @@ static bool SV_SpawnServer( Span< const char > mapname, bool devmap ) {
 
 	sv.nextSnapTime = 1000;
 
-	Cvar_ForceSet( "mapname", MakeSpan( sv.mapname ) );
-
 	//
 	// spawn the rest of the entities on the map
 	//

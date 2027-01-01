@@ -20,220 +20,61 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "server/server.h"
 #include "qcommon/version.h"
-#include "qcommon/string.h"
+#include "qcommon/curl.h"
 #include "qcommon/time.h"
 
-struct SvMasterServer {
-	NetAddress ipv4, ipv6;
-};
+static CurlRequest ipv4_heartbeat, ipv6_heartbeat;
 
-static SvMasterServer master_servers[ ARRAY_COUNT( MASTER_SERVERS ) ];
+void SV_InitMaster() {
+	svc.nextHeartbeat = Now();
+}
 
-extern Cvar * sv_iplimit;
-
-//==============================================================================
-//
-//MASTER SERVERS MANAGEMENT
-//
-//==============================================================================
-
-static void SV_ResolveMaster() {
-	TracyZoneScoped;
-
-	memset( master_servers, 0, sizeof( master_servers ) );
-
-	if( sv.state > ss_game ) {
-		return;
+static void HeartbeatDone( int http_status, Span< const u8 > response ) {
+	if( http_status != 200 ) {
+		Com_GGPrint( S_COLOR_YELLOW "Heartbeat request failed (HTTP {}): {}", http_status, response.cast< const char >() );
 	}
+}
 
+void SV_Heartbeat() {
 	if( !sv_public->integer ) {
 		return;
 	}
 
-	for( size_t i = 0; i < ARRAY_COUNT( MASTER_SERVERS ); i++ ) {
-		bool ipv4 = DNS( MASTER_SERVERS[ i ], &master_servers[ i ].ipv4, DNSFamily_IPv4 );
-		bool ipv6 = DNS( MASTER_SERVERS[ i ], &master_servers[ i ].ipv6, DNSFamily_IPv6 );
-
-		if( !ipv4 && !ipv6 ) {
-			Com_Printf( "Can't resolve master server: %s\n", MASTER_SERVERS[ i ] );
-			continue;
-		}
-
-		Com_GGPrintNL( "Added new master server #{} at", i );
-
-		if( ipv4 ) {
-			master_servers[ i ].ipv4.port = PORT_MASTER;
-			Com_GGPrintNL( " {}", master_servers[ i ].ipv4 );
-		}
-		if( ipv6 ) {
-			master_servers[ i ].ipv6.port = PORT_MASTER;
-			Com_GGPrintNL( "{}{}", ipv4 ? " and " : " ", master_servers[ i ].ipv6 );
-		}
-		Com_Printf( "\n" );
-	}
-
-	svc.lastMasterResolve = Now();
-}
-
-void SV_InitMaster() {
-	SV_ResolveMaster();
-
-	svc.nextHeartbeat = Now();
-}
-
-void SV_UpdateMaster() {
-	// refresh master server IP addresses periodically
-	if( svc.lastMasterResolve + Days( 1 ) < Now() ) {
-		SV_ResolveMaster();
-	}
-}
-
-void SV_MasterHeartbeat() {
 	Time time = Now();
-
-	if( svc.nextHeartbeat > time ) {
+	if( time < svc.nextHeartbeat ) {
 		return;
 	}
 
 	svc.nextHeartbeat = time + Minutes( 5 );
 
-	if( !sv_public->integer ) {
-		return;
-	}
-
 	if( sv.state > ss_game ) {
 		return;
 	}
 
-	for( const SvMasterServer & master : master_servers ) {
-		// warning: "DarkPlaces" is a protocol name here, not a game name. Do not replace it.
-		if( master.ipv4 != NULL_ADDRESS ) {
-			Netchan_OutOfBandPrint( svs.socket, master.ipv4, "heartbeat DarkPlaces\n" );
-		}
-		if( master.ipv6 != NULL_ADDRESS ) {
-			Netchan_OutOfBandPrint( svs.socket, master.ipv6, "heartbeat DarkPlaces\n" );
-		}
-	}
+	TempAllocator temp = svs.frame_arena.temp();
+	const char * url = temp( "{}/heartbeat?game={x}&version={x}&id={x}&port={}", kMasterServerUrl, 1, APP_PROTOCOL_VERSION, svs.id, u16( sv_port->integer ) );
+	StartDownload( &ipv4_heartbeat, url, HeartbeatDone, CurlRequestFamily_IPv4 );
+	StartDownload( &ipv6_heartbeat, url, HeartbeatDone, CurlRequestFamily_IPv6 );
 }
-
-//============================================================================
-
-/*
-* SV_LongInfoString
-* Builds the string that is sent as heartbeats and status replies
-*/
-static char *SV_LongInfoString( bool fullStatus ) {
-	char tempstr[1024] = { 0 };
-	static char status[MAX_MSGLEN - 16];
-	int i, bots, count;
-	client_t *cl;
-	size_t statusLength;
-	size_t tempstrLength;
-
-	SafeStrCpy( status, Cvar_GetServerInfo(), sizeof( status ) );
-
-	statusLength = strlen( status );
-
-	bots = 0;
-	count = 0;
-	for( i = 0; i < sv_maxclients->integer; i++ ) {
-		cl = &svs.clients[i];
-		if( cl->state >= CS_CONNECTED ) {
-			if( cl->edict->s.svflags & SVF_FAKECLIENT ) {
-				bots++;
-			}
-			count++;
-		}
-	}
-
-	if( bots ) {
-		snprintf( tempstr, sizeof( tempstr ), "\\bots\\%i", bots );
-	}
-	snprintf( tempstr + strlen( tempstr ), sizeof( tempstr ) - strlen( tempstr ), "\\clients\\%i%s", count, fullStatus ? "\n" : "" );
-	tempstrLength = strlen( tempstr );
-	if( statusLength + tempstrLength >= sizeof( status ) ) {
-		return status; // can't hold any more
-	}
-	SafeStrCpy( status + statusLength, tempstr, sizeof( status ) - statusLength );
-	statusLength += tempstrLength;
-
-	if( fullStatus ) {
-		for( i = 0; i < sv_maxclients->integer; i++ ) {
-			cl = &svs.clients[i];
-			if( cl->state >= CS_CONNECTED ) {
-				snprintf( tempstr, sizeof( tempstr ), "%i %i \"%s\" %i\n",
-					0, cl->ping, cl->edict->r.client->name, cl->edict->s.team );
-				tempstrLength = strlen( tempstr );
-				if( statusLength + tempstrLength >= sizeof( status ) ) {
-					break; // can't hold any more
-				}
-				SafeStrCpy( status + statusLength, tempstr, sizeof( status ) - statusLength );
-				statusLength += tempstrLength;
-			}
-		}
-	}
-
-	return status;
-}
-
-//==============================================================================
-//
-//OUT OF BAND COMMANDS
-//
-//==============================================================================
 
 static void SVC_InfoResponse( const NetAddress & address, const Tokenized & args ) {
-	if( sv_showInfoQueries->integer ) {
-		Com_GGPrint( "Info Packet {} {}", address, args.tokens[ 1 ] );
-	}
-
 	int num_players = 0;
-	int num_bots = 0;
 	for( int i = 0; i < sv_maxclients->integer; i++ ) {
 		if( svs.clients[i].state >= CS_CONNECTED ) {
-			if( svs.clients[i].edict->s.svflags & SVF_FAKECLIENT ) {
-				num_bots++;
-			}
-			else {
-				num_players++;
-			}
+			num_players++;
 		}
 	}
-	int max_players = sv_maxclients->integer - num_bots;
 
-	String< 256 > response( "info\n{}\\\\n\\\\{}\\\\m\\\\{}\\\\u\\\\{}/{}\\\\id\\\\{}",
-		args.tokens[ 1 ],
-		Cvar_String( "sv_hostname" ),
-		sv.mapname,
-		Min2( num_players, 99 ),
-		Min2( max_players, 99 ),
-		Cvar_String( "serverid" )
-	);
+	u8 buf[ 512 ];
+	msg_t msg = NewMSGWriter( buf, sizeof( buf ) );
+	MSG_WriteString( &msg, "info" );
+	MSG_WriteUint64( &msg, Default( SpanToUnsigned( args.tokens[ 1 ], U64_MAX ), 0_u64 ) );
+	MSG_WriteString( &msg, Cvar_String( "sv_hostname" ) );
+	MSG_WriteString( &msg, sv.mapname );
+	MSG_WriteUint8( &msg, u8( num_players ) );
+	MSG_WriteUint8( &msg, sv_maxclients->integer );
 
-	if( Cvar_String( "sv_password" ) != "" ) {
-		response += "\\\\p\\\\1";
-	}
-
-	response += "\\\\EOT";
-
-	Netchan_OutOfBandPrint( svs.socket, address, "%s", response.c_str() );
-}
-
-static void MasterOrLivesowResponse( const NetAddress & address, const char * command, const Tokenized & args, bool include_players ) {
-	if( sv_showInfoQueries->integer ) {
-		Com_GGPrint( "getstatus {}", address );
-	}
-
-	TempAllocator temp = svs.frame_arena.temp();
-	Netchan_OutOfBandPrint( svs.socket, address, "%s", temp( "{}\n\\challenge\\{}{}", command, args.tokens[ 1 ], SV_LongInfoString( include_players ) ) );
-}
-
-static void SVC_GetStatusResponse( const NetAddress & address, const Tokenized & args ) {
-	MasterOrLivesowResponse( address, "statusResponse", args, true );
-}
-
-static void SVC_MasterServerResponse( const NetAddress & address, const Tokenized & args ) {
-	MasterOrLivesowResponse( address, "infoResponse", args, false );
+	Netchan_OutOfBand( svs.socket, address, msg.data, msg.cursize );
 }
 
 /*
@@ -318,30 +159,6 @@ static void SVC_DirectConnect( const NetAddress & address, const Tokenized & arg
 		}
 	}
 
-	//r1: limit connections from a single IP
-	if( sv_iplimit->integer ) {
-		int previousclients = 0;
-		for( int i = 0; i < sv_maxclients->integer; i++ ) {
-			const client_t * cl = &svs.clients[ i ];
-			if( cl->state == CS_FREE ) {
-				continue;
-			}
-			if( EqualIgnoringPort( address, cl->netchan.remoteAddress ) ) {
-				//r1: zombies are less dangerous
-				if( cl->state == CS_ZOMBIE ) {
-					previousclients++;
-				} else {
-					previousclients += 2;
-				}
-			}
-		}
-
-		if( previousclients >= sv_iplimit->integer * 2 ) {
-			Netchan_OutOfBandPrint( svs.socket, address, "reject\n%i\nToo many connections from your host\n", DROP_FLAG_AUTORECONNECT );
-			return;
-		}
-	}
-
 	client_t * newcl = NULL;
 
 	// find a client slot
@@ -419,8 +236,6 @@ static constexpr struct {
 	size_t num_args;
 } connectionless_cmds[] = {
 	{ "info", SVC_InfoResponse, 1 },
-	{ "getinfo", SVC_MasterServerResponse, 1 },
-	{ "getstatus", SVC_GetStatusResponse, 1 },
 	{ "getchallenge", SVC_GetChallenge, 0 },
 	{ "connect", SVC_DirectConnect, 4 },
 };

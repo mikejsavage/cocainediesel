@@ -123,9 +123,6 @@ void G_Init( unsigned int framemsec ) {
 	g_inactivity_maxtime = NewCvar( "g_inactivity_maxtime", "90.0" );
 	g_inactivity_maxtime->modified = true;
 
-	// helper cvars to show current status in serverinfo reply
-	NewCvar( "g_needpass", "", CvarFlag_ServerInfo | CvarFlag_ReadOnly );
-
 	memset( game.edicts, 0, sizeof( game.edicts ) );
 	memset( game.clients, 0, sizeof( game.clients ) );
 

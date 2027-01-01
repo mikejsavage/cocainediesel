@@ -24,7 +24,6 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "client/audio/api.h"
 #include "client/clay_init.h"
 #include "client/discord.h"
-#include "client/downloads.h"
 #include "client/gltf.h"
 #include "client/keys.h"
 #include "client/demo_browser.h"
@@ -35,6 +34,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include "server/server.h"
 #include "qcommon/compression.h"
 #include "qcommon/csprng.h"
+#include "qcommon/curl.h"
 #include "qcommon/hash.h"
 #include "qcommon/fs.h"
 #include "qcommon/string.h"
@@ -272,7 +272,7 @@ void CL_ClearState() {
 * This is also called on Com_Error, so it shouldn't cause any errors
 */
 void CL_Disconnect( const char * message ) {
-	CancelDownload();
+	CancelAllDownloads();
 
 	if( cls.state == CA_UNINITIALIZED ) {
 		return;
@@ -348,7 +348,7 @@ void CL_ServerReconnect_f() {
 		return;
 	}
 
-	CancelDownload();
+	CancelAllDownloads();
 
 	CL_StopRecording( true );
 
@@ -387,16 +387,6 @@ static void CL_ConnectionlessPacket( const NetAddress & address, msg_t * msg ) {
 
 	const char * s = MSG_ReadStringLine( msg );
 
-	if( StartsWith( s, "getserversResponse" ) ) {
-		ParseMasterServerResponse( msg, false );
-		return;
-	}
-
-	if( StartsWith( s, "getserversExtResponse" ) ) {
-		ParseMasterServerResponse( msg, true );
-		return;
-	}
-
 	TempAllocator temp = cls.frame_arena.temp();
 	Tokenized args = Tokenize( &temp, MakeSpan( s ) );
 
@@ -406,7 +396,7 @@ static void CL_ConnectionlessPacket( const NetAddress & address, msg_t * msg ) {
 	}
 
 	if( args.tokens[ 0 ] == "info" ) {
-		ParseGameServerResponse( msg, address );
+		ParseServerInfo( msg, address );
 		return;
 	}
 
@@ -1016,8 +1006,6 @@ static bool CL_NetFrame( int realMsec, int gameMsec ) {
 	// resend a connection request if necessary
 	CL_CheckForResend();
 
-	ServerBrowserFrame();
-
 	return true;
 }
 
@@ -1060,7 +1048,6 @@ void CL_Frame( int realMsec, int gameMsec ) {
 	if( !CL_NetFrame( realMsec, gameMsec ) ) {
 		CL_Disconnect( "Received a malformed message from the server" );
 	}
-	PumpDownloads();
 
 	constexpr int absMinFps = 24;
 
@@ -1189,7 +1176,7 @@ void CL_Init() {
 	CL_InitInput();
 
 	InitDiscord();
-	InitDownloads();
+	InitCurl();
 	InitServerBrowser();
 	InitDemoBrowser();
 
@@ -1234,7 +1221,7 @@ void CL_Shutdown() {
 
 	ShutdownDemoBrowser();
 	ShutdownServerBrowser();
-	ShutdownDownloads();
+	ShutdownCurl();
 
 	CL_ShutdownLocal();
 

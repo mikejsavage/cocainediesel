@@ -214,8 +214,6 @@ void G_ClearSnap() {
 void G_SnapFrame() {
 	TracyZoneScoped;
 
-	Cvar_ForceSet( "g_needpass", StrEqual( sv_password->value, "" ) ? "0" : "1" );
-
 	// exit level
 	if( level.exitNow ) {
 		G_ExitLevel();

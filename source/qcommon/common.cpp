@@ -20,6 +20,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "qcommon/qcommon.h"
 #include "qcommon/csprng.h"
+#include "qcommon/curl.h"
 #include "qcommon/fpe.h"
 #include "qcommon/fs.h"
 #include "qcommon/maplist.h"
@@ -269,13 +270,12 @@ void Qcommon_Init( int argc, char ** argv ) {
 	logconsole_flush = NewCvar( "logconsole_flush", "0", CvarFlag_Archive );
 	logconsole_timestamp = NewCvar( "logconsole_timestamp", "0", CvarFlag_Archive );
 
-	NewCvar( "gamename", APPLICATION_NOSPACES, CvarFlag_ServerInfo | CvarFlag_ReadOnly );
-
 	InitCSPRNG();
 
 	InitNetworking();
 	Netchan_Init();
 
+	InitCurl();
 	InitMapList();
 
 	SV_Init();
@@ -327,6 +327,7 @@ bool Qcommon_Frame( unsigned int realMsec ) {
 		}
 	}
 
+	PumpCurl();
 	SV_Frame( realMsec, gameMsec );
 	CL_Frame( realMsec, gameMsec );
 
@@ -340,7 +341,7 @@ void Qcommon_Shutdown() {
 	CL_Shutdown();
 
 	ShutdownMapList();
-
+	ShutdownCurl();
 	Netchan_Shutdown();
 	ShutdownNetworking();
 	ShutdownKeys();

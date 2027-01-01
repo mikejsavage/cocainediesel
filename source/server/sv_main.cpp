@@ -35,7 +35,6 @@ Cvar *sv_timeout;            // seconds without any message
 Cvar *sv_maxclients;
 
 Cvar *sv_showChallenge;
-Cvar *sv_showInfoQueries;
 
 Cvar *sv_hostname;
 Cvar *sv_public;         // should heartbeats be sent
@@ -296,7 +295,7 @@ void SV_Frame( unsigned realmsec, unsigned gamemsec ) {
 		SV_Demo_WriteSnap();
 
 		// send a heartbeat to the master if needed
-		SV_MasterHeartbeat();
+		SV_Heartbeat();
 
 		// clear teleport flags, etc for next frame
 		G_ClearSnap();
@@ -322,30 +321,27 @@ void SV_Init() {
 	CSPRNG( entropy, sizeof( entropy ) );
 	svs.rng = NewRNG( entropy[ 0 ], entropy[ 1 ] );
 
+	CSPRNG( &svs.id, sizeof( svs.id ) );
+
 	TempAllocator temp = svs.frame_arena.temp();
 
 	SV_InitOperatorCommands();
-
-	NewCvar( "protocol", temp.sv( "{}", s32( APP_PROTOCOL_VERSION ) ), CvarFlag_ServerInfo | CvarFlag_ReadOnly );
-	NewCvar( "serverid", temp.sv( "{}", Random64( &svs.rng ) ), CvarFlag_ServerInfo | CvarFlag_ReadOnly );
 
 	sv_port = NewCvar( "sv_port", temp.sv( "{}", PORT_SERVER ), CvarFlag_Archive | CvarFlag_ServerReadOnly );
 	sv_interface = NewCvar( "sv_interface", "", CvarFlag_ServerReadOnly | CvarFlag_LinuxOnly );
 
 	sv_downloadurl = NewCvar( "sv_downloadurl", "", CvarFlag_Archive | CvarFlag_ServerReadOnly );
 
-	sv_hostname = NewCvar( "sv_hostname", APPLICATION " server", CvarFlag_ServerInfo | CvarFlag_Archive );
+	sv_hostname = NewCvar( "sv_hostname", APPLICATION " server", CvarFlag_Archive );
 	sv_timeout = NewCvar( "sv_timeout", "15" );
 	sv_showChallenge = NewCvar( "sv_showChallenge", "0" );
-	sv_showInfoQueries = NewCvar( "sv_showInfoQueries", "0" );
 
 	sv_public = NewCvar( "sv_public", is_public_build && is_dedicated_server ? "1" : "0", CvarFlag_ServerReadOnly );
 
 	sv_iplimit = NewCvar( "sv_iplimit", "3", CvarFlag_Archive );
 
 	sv_defaultmap = NewCvar( "sv_defaultmap", "carfentanil", CvarFlag_Archive );
-	NewCvar( "mapname", "", CvarFlag_ServerInfo | CvarFlag_ReadOnly );
-	sv_maxclients = NewCvar( "sv_maxclients", "16", CvarFlag_Archive | CvarFlag_ServerInfo | CvarFlag_ServerReadOnly );
+	sv_maxclients = NewCvar( "sv_maxclients", "16", CvarFlag_Archive | CvarFlag_ServerReadOnly );
 
 	// fix invalid sv_maxclients values
 	if( sv_maxclients->integer < 1 ) {

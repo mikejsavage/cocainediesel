@@ -5,12 +5,11 @@
 enum CvarFlags : u32 {
 	CvarFlag_Archive        = 1 << 0,
 	CvarFlag_UserInfo       = 1 << 1,
-	CvarFlag_ServerInfo     = 1 << 2,
-	CvarFlag_Cheat          = 1 << 3,
-	CvarFlag_ReadOnly       = 1 << 4,
-	CvarFlag_ServerReadOnly = 1 << 5,
-	CvarFlag_Developer      = 1 << 6,
-	CvarFlag_LinuxOnly      = 1 << 7,
+	CvarFlag_Cheat          = 1 << 2,
+	CvarFlag_ReadOnly       = 1 << 3,
+	CvarFlag_ServerReadOnly = 1 << 4,
+	CvarFlag_Developer      = 1 << 5,
+	CvarFlag_LinuxOnly      = 1 << 6,
 };
 
 constexpr CvarFlags operator|( CvarFlags a, CvarFlags b ) {
@@ -58,4 +57,3 @@ void Cvar_Init();
 void Cvar_Shutdown();
 
 const char * Cvar_GetUserInfo();
-const char * Cvar_GetServerInfo();

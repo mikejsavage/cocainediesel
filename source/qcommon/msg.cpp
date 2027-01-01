@@ -536,6 +536,14 @@ const char * MSG_ReadStringLine( msg_t * msg ) {
 	return MSG_ReadString2( msg, true );
 }
 
+Span< const char > MSG_ReadStringSpan( msg_t * msg ) {
+	Span< const char > str = Span< const char >( ( const char * ) msg->data + msg->readcount, 0 );
+	while( MSG_ReadUint8( msg ) != 0 ) {
+		str.n++;
+	}
+	return str;
+}
+
 msg_t MSG_ReadMsg( msg_t * msg ) {
 	u16 len = MSG_ReadUint16( msg );
 	if( msg->readcount + len > msg->cursize ) {

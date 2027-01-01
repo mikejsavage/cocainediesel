@@ -150,6 +150,7 @@ struct server_static_t {
 	ArenaAllocator frame_arena;
 
 	RNG rng;
+	u64 id;
 
 	Socket socket;
 
@@ -165,7 +166,6 @@ struct server_constant_t {
 	Time nextHeartbeat;
 	unsigned int snapFrameTime;     // msecs between server packets
 	unsigned int gameFrameTime;     // msecs between game code executions
-	Time lastMasterResolve;
 };
 
 //=============================================================================
@@ -187,7 +187,6 @@ extern Cvar * sv_hostname;
 extern Cvar * sv_maxclients;
 
 extern Cvar * sv_showChallenge;
-extern Cvar * sv_showInfoQueries;
 
 extern Cvar * sv_public;         // should heartbeats be sent
 
@@ -206,8 +205,6 @@ void SV_WriteClientdataToMessage( client_t * client, msg_t * msg );
 void SV_InitOperatorCommands();
 void SV_ShutdownOperatorCommands();
 
-void SV_MasterHeartbeat();
-
 int SVC_FakeConnect( char * userinfo );
 
 //
@@ -215,7 +212,7 @@ int SVC_FakeConnect( char * userinfo );
 //
 void SV_ConnectionlessPacket( const NetAddress & address, msg_t * msg );
 void SV_InitMaster();
-void SV_UpdateMaster();
+void SV_Heartbeat();
 
 //
 // sv_init.c

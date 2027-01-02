@@ -41,7 +41,7 @@ Span< char > GetExePath( Allocator * a ) {
 bool MoveFile( Allocator * a, const char * old_path, const char * new_path, MoveFileReplace replace ) {
 	unsigned int flags = replace == MoveFile_DontReplace ? RENAME_NOREPLACE : 0;
 
-	// the glibc on appveyor doesn't have renameat2 so call it directly
+	// the musl zig ships with doesn't have renameat2 so call it directly
 	if( syscall( SYS_renameat2, AT_FDCWD, old_path, AT_FDCWD, new_path, flags ) == 0 ) {
 		return true;
 	}
